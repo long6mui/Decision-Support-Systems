@@ -1,0 +1,159 @@
+{
+  "review_date": "2026-11-14",
+  "pdf_pages": 22,
+  "all_headings_present": true,
+  "missing_glyph_markers": 0,
+  "word_xml_and_relationships_valid": true,
+  "numeric_tables": [
+    {
+      "headers": [
+        "Hạng",
+        "Mã",
+        "D+",
+        "D−",
+        "C tính lại",
+        "C trong PDF"
+      ],
+      "fits_one_page": true,
+      "pages": [
+        3
+      ]
+    },
+    {
+      "headers": [
+        "Mã",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6"
+      ],
+      "fits_one_page": true,
+      "pages": [
+        11
+      ]
+    },
+    {
+      "headers": [
+        "Loại trọng số",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6"
+      ],
+      "fits_one_page": true,
+      "pages": [
+        11
+      ]
+    },
+    {
+      "headers": [
+        "Mã",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6"
+      ],
+      "fits_one_page": true,
+      "pages": [
+        11
+      ]
+    },
+    {
+      "headers": [
+        "Chuẩn cột",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6"
+      ],
+      "fits_one_page": true,
+      "pages": [
+        12
+      ]
+    },
+    {
+      "headers": [
+        "Mã",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6"
+      ],
+      "fits_one_page": true,
+      "pages": [
+        12
+      ]
+    },
+    {
+      "headers": [
+        "Mã",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6"
+      ],
+      "fits_one_page": true,
+      "pages": [
+        12
+      ]
+    },
+    {
+      "headers": [
+        "Lý tưởng",
+        "C1",
+        "C2",
+        "C3",
+        "C4",
+        "C5",
+        "C6"
+      ],
+      "fits_one_page": true,
+      "pages": [
+        12
+      ]
+    },
+    {
+      "headers": [
+        "Hạng",
+        "Mã",
+        "D+",
+        "D−",
+        "C*",
+        "SAW"
+      ],
+      "fits_one_page": true,
+      "pages": [
+        13
+      ]
+    },
+    {
+      "headers": [
+        "Hạng",
+        "Mã",
+        "C*"
+      ],
+      "fits_one_page": true,
+      "pages": [
+        13
+      ]
+    }
+  ],
+  "source_hashes_unchanged": true,
+  "existing_tests_exit_code": 0,
+  "pdf_sha256": "51a90892e4769166e47522159177d6f14a7e17d914869885b1effa17ac13cde2",
+  "visual_review_all_pdf_pages": true,
+  "pdf_size": "A4",
+  "visual_review_notes": "All 22 pages inspected; short numerical tables stay on one page; no blank pages or missing-glyph markers."
+}

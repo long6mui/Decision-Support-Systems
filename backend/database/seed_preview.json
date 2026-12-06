@@ -1,11 +1,18 @@
 {
   "database_path": "C:\\Users\\admin\\Desktop\\Tài liệu học tập hust\\Hệ trợ giúp quyết định\\backend\\database\\dss_job_matching.db",
-  "majors_count": 8,
+  "provinces_count": 34,
+  "wards_count": 197,
+  "hanoi_wards_communes_count": 126,
+  "legacy_aliases_count": 29,
+  "majors_count": 13,
   "skills_count": 65,
   "companies_count": 25,
-  "criteria_count": 6,
-  "jobs_count": 153,
-  "job_skills_relations": 852,
-  "student_profiles_count": 10,
-  "student_skills_relations": 87
+  "offices_count": 36,
+  "ward_office_distances_count": 7092,
+  "criteria_count": 4,
+  "jobs_count": 111,
+  "job_skills_count": 586,
+  "sample_students_count": 10,
+  "restored_sessions_count": 49,
+  "sample_kim_lien_to_fpt_cg_km": 6.1248
 }

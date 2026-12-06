@@ -1,334 +1,463 @@
-# BÁO CÁO GIỮA KỲ MÔN HỌC: HỆ TRỢ GIÚP QUYẾT ĐỊNH (DECISION SUPPORT SYSTEMS)
+# HỆ TRỢ GIÚP QUYẾT ĐỊNH TÌM VIỆC LÀM CHO SINH VIÊN TỐT NGHIỆP (HUST CareerDSS v2.0)
 
-**ĐỀ TÀI: HỆ TRỢ GIÚP QUYẾT ĐỊNH TÌM VIỆC LÀM CHO SINH VIÊN TỐT NGHIỆP (HUST CareerDSS)**
+**ĐẠI HỌC BÁCH KHOA HÀ NỘI — BÁO CÁO CHI TIẾT HỌC PHẦN: HỆ TRỢ GIÚP QUYẾT ĐỊNH (DECISION SUPPORT SYSTEMS)**
 
----
-
-## CHƯƠNG 1. PHÂN TÍCH BÀI TOÁN & THIẾT KẾ CƠ SỞ DỮ LIỆU
-
-### 1.1. Đặt vấn đề và Bản chất Bài toán Ra quyết định
-Mỗi năm, hàng nghìn sinh viên tốt nghiệp từ các trường đại học kỹ thuật và kinh tế (như Đại học Bách Khoa Hà Nội - HUST) bước vào thị trường lao động. Sinh viên mới ra trường thường đứng trước một bài toán ra quyết định phức tạp: **"Nên ưu tiên ứng tuyển và lựa chọn vị trí công việc nào trong hàng trăm tin tuyển dụng trên thị trường?"**
-
-Dưới góc độ lý thuyết **Hệ trợ giúp quyết định (Decision Support Systems - DSS)** của Simon (1977) và Turban, đây là một **bài toán bán cấu trúc (Semi-structured Decision Problem)** và **đa mục tiêu (Multi-Criteria Decision Making - MCDM)** vì các lý do sau:
-1. **Sự xung đột giữa các tiêu chí (Conflicting Criteria)**:
-   - Một công việc có mức lương khởi điểm rất cao ($C_2$) thường đi kèm yêu cầu kỹ năng khắt khe ($C_1$), áp lực làm thêm giờ lớn hoặc khoảng cách đi lại xa ($C_6$).
-   - Một chương trình Fresher/Management Trainee có lộ trình đào tạo bài bản ($C_4$) có thể trả mức lương ban đầu vừa phải nhưng mang lại giá trị phát triển dài hạn vượt trội.
-2. **Sự kết hợp giữa dữ liệu định lượng và đánh giá chủ quan**:
-   - Có những yếu tố có cấu trúc rõ ràng (mức lương, khoảng cách km, điểm GPA tối thiểu, số kỹ năng trùng khớp).
-   - Có những yếu tố phụ thuộc hoàn toàn vào **thang ưu tiên cá nhân của từng sinh viên** (sinh viên A cần thu nhập ngay để trang trải cuộc sống; sinh viên B ưu tiên học hỏi từ Mentor giỏi; sinh viên C ưu tiên môi trường cân bằng cuộc sống và gần nơi ở).
-3. **Không gian phương án lớn**:
-   - Sinh viên không thể tự tính nhẩm và so sánh đồng thời 100–200 tin tuyển dụng trên 6–7 tiêu chí khác nhau kèm hàng chục kỹ năng chuyên môn nếu không có công cụ mô hình hóa toán học.
+*Mô hình 4 Tiêu chí Độc lập (Kỹ năng - Lương - Khoảng cách - Hồ sơ) • Tích hợp AHP 4×4, TOPSIS, Đối chứng SAW, Địa giới Hành chính 2025 & Mô phỏng What-If*
 
 ---
 
-### 1.2. Xác định Hệ thống Các Biến của Bài toán
 
-Hệ thống biến trong mô hình được phân chia thành 4 nhóm rõ ràng:
+## CHƯƠNG 1. GIỚI THIỆU DỰ ÁN & LUỒNG XỬ LÝ HỆ TRỢ GIÚP QUYẾT ĐỊNH
 
-#### A. Nhóm biến Hồ sơ Năng lực Sinh viên (Decision Maker Profile Variables)
-| Ký hiệu | Tên biến trong CSDL | Kiểu dữ liệu / Miền giá trị | Ý nghĩa thực tiễn |
-| :--- | :--- | :--- | :--- |
-| $M_{stu}$ | `major_code` | Mã ngành (`IT1`, `IT2`, `DS1`, `EE1`, `EE2`, `ME1`, `EM1`, `EM2`) | Ngành đào tạo của sinh viên tại trường đại học |
-| $G_{stu}$ | `gpa` | Số thực $\in [0.0, 4.0]$ | Điểm trung bình tích lũy thang 4.0 |
-| $E_{stu}$ | `english_tier` | Số nguyên $\in \{1, 2, 3, 4, 5, 6\}$ | Bậc ngoại ngữ quy đổi CEFR (A1 $\to$ C2, tương ứng TOEIC/IELTS/JLPT) |
-| $T_{stu}$ | `internship_months` | Số nguyên $\ge 0$ (tháng) | Thời gian thực tập hoặc làm dự án thực tế tích lũy |
-| $S_{stu}$ | `student_skills` | Tập các cặp $(s_k, l_{stu,k} \in \{1..5\})$ | Danh sách kỹ năng sinh viên sở hữu và mức độ thành thạo (1: Cơ bản $\to$ 5: Xuất sắc) |
 
-#### B. Nhóm biến Ràng buộc Cứng (Hard Constraint Variables)
-| Ký hiệu | Tên biến | Kiểu dữ liệu | Vai trò trong Giai đoạn Lọc Sơ bộ |
-| :--- | :--- | :--- | :--- |
-| $Sal_{\min}$ | `min_expected_salary` | Triệu VNĐ/tháng | Loại bỏ các công việc có mức lương trần thấp hơn kỳ vọng tối thiểu (`salary_max < min_expected_salary`) |
-| $Dist_{\max}$ | `max_distance_km` | Kilômét (km) | Loại bỏ các công việc có khoảng cách di chuyển thực tế vượt quá giới hạn chấp nhận |
-| $Mode_{pref}$ | `preferred_work_mode` | `Any` / `Onsite` / `Hybrid` / `Remote` | Lọc theo hình thức làm việc mong muốn |
-| $Strict_{maj}$ | `strict_major_only` | Boolean (`0` hoặc `1`) | Chỉ xét việc làm đúng mã ngành hoặc cho phép xét cả các ngành gần có độ tương thích $\ge 0.58$ |
+### 1.1. Đặt vấn đề và Mục tiêu Dự án
 
-#### C. Nhóm biến Thuộc tính của Phương án Việc làm (Alternative Attributes - $A_i$)
-Mỗi vị trí tuyển dụng $A_i$ ($i = 1 \dots m$) trong cơ sở dữ liệu bao gồm:
-- Thông tin định danh: `job_code`, `title`, `company_id`, `target_major_id`, `level` (`Intern`, `Fresher`, `Junior`, `Management Trainee`).
-- Dải lương chi trả: $[Sal_{i,\min}, Sal_{i,\max}]$ (Triệu VNĐ/tháng).
-- Yêu cầu đầu vào tối thiểu: `min_gpa`, `min_english_tier`, `min_exp_months`.
-- Tập yêu cầu kỹ năng $S_{job,i} = \{(s_k, l_{job,ik}, \omega_{ik}, \text{mand}_{ik})\}$: gồm mã kỹ năng $s_k$, mức độ yêu cầu $l_{job,ik} \in \{1..5\}$, trọng số quan trọng $\omega_{ik} \in [0.5, 3.0]$ và cờ bắt buộc $\text{mand}_{ik} \in \{0, 1\}$.
-- Các chỉ số đánh giá môi trường công việc: `training_score` ($\in [1, 10]$), `welfare_score` ($\in [1, 10]$), `overtime_pressure_score` ($\in [1, 10]$), `distance_km_from_center`, `work_mode`.
+Sinh viên mới tốt nghiệp đứng trước bài toán ra quyết định bán cấu trúc (Semi-structured Decision Problem) và đa tiêu chí (MCDM): cần lựa chọn vị trí ứng tuyển tối ưu giữa hàng trăm tin tuyển dụng có yêu cầu kỹ năng, mức lương, vị trí văn phòng, hình thức làm việc (Onsite / Hybrid / Remote) và điều kiện học vấn khác nhau. Hệ thống HUST CareerDSS v2.0 được thiết kế nhằm:
 
-#### D. Nhóm 6 Biến Tiêu chí Quyết định ($C_1 \dots C_6$) & Biến Đầu ra Mô hình
-| Mã | Tên tiêu chí đánh giá | Loại tiêu chí | Đơn vị / Thang đo | Trọng số mặc định |
-| :---: | :--- | :---: | :---: | :---: |
-| **$C_1$** | **Độ khớp Kỹ năng Chuyên môn & Công nghệ** | **BENEFIT** (Càng cao càng tốt) | Điểm $[0, 100]$ | $0.28$ |
-| **$C_2$** | **Mức Thu nhập Kỳ vọng & Đãi ngộ Tài chính** | **BENEFIT** (Càng cao càng tốt) | Triệu VNĐ/tháng | $0.22$ |
-| **$C_3$** | **Độ phù hợp Học vấn, Chuyên ngành & Ngoại ngữ** | **BENEFIT** (Càng cao càng tốt) | Điểm $[0, 10]$ | $0.16$ |
-| **$C_4$** | **Cơ hội Đào tạo, Mentorship & Thăng tiến** | **BENEFIT** (Càng cao càng tốt) | Điểm $[1, 10]$ | $0.15$ |
-| **$C_5$** | **Phúc lợi, Văn hóa & Uy tín Doanh nghiệp** | **BENEFIT** (Càng cao càng tốt) | Điểm $[1, 10]$ | $0.10$ |
-| **$C_6$** | **Chi phí Khoảng cách Di chuyển & Áp lực OT** | **COST** (Càng thấp càng tốt) | Điểm chi phí $[1, 10]$ | $0.09$ |
+- Cho phép sinh viên tự tạo mới, lưu trữ và cập nhật hồ sơ cá nhân của mình (song song với bộ hồ sơ mẫu tham khảo), chọn địa chỉ hành chính 2 cấp hiện hành của Việt Nam (mặc định Thành phố Hà Nội, hỗ trợ tra cứu từ quận/huyện và phường cũ sang xã/phường mới).
+- Đơn giản hóa việc khai báo kỹ năng sang tích chọn nhị phân Có / Không (Checkbox) giúp giảm thao tác chủ quan và minh bạch hóa điểm độ khớp kỹ năng.
+- Chuẩn hóa mô hình đánh giá về 4 tiêu chí cốt lõi độc lập: C1 (Kỹ năng), C2 (Lương), C3 (Khoảng cách), C4 (Hồ sơ: 0,20×Ngoại ngữ + 0,25×Kinh nghiệm + 0,15×GPA + 0,40×Ngành).
+- Kết hợp phương pháp phân tích thứ bậc AHP 4×4 (trọng số mặc định 40% / 30% / 20% / 10%, kiểm định tỷ số nhất quán CR < 0,10) với phương pháp xếp hạng TOPSIS, đối chiếu song song với SAW và phân tích độ nhạy What-If.
 
----
 
-### 1.3. Thiết kế Cơ sở Dữ liệu Quan hệ & Sơ đồ ERD
+### 1.2. Kiến trúc và Luồng Xử lý của Hệ thống
 
-Cơ sở dữ liệu của hệ thống (`backend/database/dss_job_matching.db`) được thiết kế chuẩn hóa đạt dạng chuẩn 3NF gồm **9 bảng quan hệ**:
-1. `majors`: Lưu danh mục 8 ngành đào tạo tiêu biểu tại ĐHBK Hà Nội.
-2. `skills`: Lưu từ điển 65 kỹ năng phân theo 8 nhóm (`Programming`, `Web_Mobile`, `Data_AI`, `System_DevOps`, `Embedded_Hardware`, `Business_Domain`, `SoftSkill`, `Language`).
-3. `companies`: Lưu thông tin 25 doanh nghiệp công nghệ, sản xuất, ngân hàng và tư vấn hàng đầu tại Việt Nam.
-4. `jobs`: Lưu 153 vị trí việc làm dành cho sinh viên mới tốt nghiệp (Intern, Fresher, Junior, Management Trainee).
-5. `job_skills`: Bảng trung gian biểu diễn quan hệ nhiều-nhiều giữa `jobs` và `skills` (852 bản ghi yêu cầu kỹ năng kèm trọng số và cờ bắt buộc).
-6. `student_profiles`: Lưu 10 hồ sơ sinh viên tốt nghiệp mẫu đại diện cho các ngành và định hướng nghề nghiệp khác nhau.
-7. `student_skills`: Lưu kỹ năng hiện có và mức độ thành thạo (1–5) của từng sinh viên (87 bản ghi).
-8. `criteria`: Lưu cấu hình 6 tiêu chí đánh giá ($C_1 \dots C_6$) của mô hình DSS.
-9. `dss_sessions`: Lưu lịch sử các phiên chạy mô hình, ma trận AHP, tỷ số nhất quán $CR$ và kết quả xếp hạng TOPSIS.
+
+```mermaid
+flowchart LR
+    A["1. Hồ sơ Sinh viên<br/>(Tạo mới / Hồ sơ mẫu,<br/>Địa chỉ 2 cấp 2025, Kỹ năng Có/Không)"] --> B["2. Tra cứu Khoảng cách<br/>(ward_code, office_code)<br/>Haversine × 1,25"]
+    B --> C["3. Lọc Điều kiện Tuyển dụng<br/>(<= 50 km cho Onsite/Hybrid,<br/>> 50 km chỉ xét Remote,<br/>Đủ KN bắt buộc, GPA, NN, KN, Lương)"]
+    D["4. Ma trận AHP 4×4<br/>(Mặc định 40/30/20/10,<br/>Kiểm tra CR < 0,10)"] --> E["5. Xếp hạng TOPSIS & SAW<br/>trên 4 Tiêu chí C1..C4"]
+    C --> E
+    E --> F["6. Bảng Xếp hạng, Giải thích,<br/>Lý do loại & Mô phỏng What-If<br/>(Nhãn Mới đủ điều kiện)"]
+```
+
+
+## CHƯƠNG 2. THIẾT KẾ CƠ SỞ DỮ LIỆU CHUẨN 3NF, SƠ ĐỒ ERD & TỪ ĐIỂN DỮ LIỆU
+
+
+### 2.1. Cấu trúc Chuẩn hóa 3NF và Sơ đồ Quan hệ Thực thể (ERD)
+
+Cơ sở dữ liệu SQLite (backend/database/dss_job_matching.db) được chuẩn hóa ở dạng chuẩn 3NF gồm 14 bảng. Điểm nhấn thiết kế quan trọng là tách thực thể Văn phòng (offices) khỏi Doanh nghiệp (companies) theo chuỗi quan hệ companies (1) -> offices (N) -> jobs (N), đồng thời lưu khoảng cách một chiều giả lập theo khóa ghép (ward_code, office_code) trong bảng ward_office_distances. Các quan hệ nhiều-nhiều Sinh viên - Kỹ năng (student_skills) và Việc làm - Kỹ năng (job_skills) được biểu diễn bằng bảng liên kết có khóa chính ghép chuẩn mực.
+
 
 ```mermaid
 erDiagram
-    MAJORS ||--o{ STUDENT_PROFILES : "đào tạo"
-    MAJORS ||--o{ JOBS : "định hướng ngành"
-    COMPANIES ||--o{ JOBS : "đăng tuyển"
-    JOBS ||--|{ JOB_SKILLS : "đòi hỏi"
-    SKILLS ||--o{ JOB_SKILLS : "thuộc yêu cầu"
-    STUDENT_PROFILES ||--|{ STUDENT_SKILLS : "sở hữu"
-    SKILLS ||--o{ STUDENT_SKILLS : "được đánh giá"
-    STUDENT_PROFILES ||--o{ DSS_SESSIONS : "chạy tư vấn"
-
-    MAJORS {
-        int id PK
-        string code UK
-        string name
-        string faculty
-    }
-    COMPANIES {
-        int id PK
-        string name UK
-        string short_name
-        string industry
-        string size_tier
-        float rating
-        string headquarters_district
-    }
-    SKILLS {
-        int id PK
-        string name UK
-        string category
-        string description
-    }
-    JOBS {
-        int id PK
-        string job_code UK
-        int company_id FK
-        int target_major_id FK
-        string title
-        string level
-        float salary_min
-        float salary_max
-        float min_gpa
-        int min_english_tier
-        int min_exp_months
-        float distance_km_from_center
-        string work_mode
-        float training_score
-        float welfare_score
-        float overtime_pressure_score
-    }
-    JOB_SKILLS {
-        int id PK
-        int job_id FK
-        int skill_id FK
-        int required_level
-        float importance_weight
-        int is_mandatory
-    }
-    STUDENT_PROFILES {
-        int id PK
-        string student_code UK
-        string full_name
-        int major_id FK
-        float gpa
-        int english_tier
-        int internship_months
-        float min_expected_salary
-        float max_distance_km
-        string preferred_work_mode
-        string persona_preset
-    }
-    STUDENT_SKILLS {
-        int id PK
-        int student_id FK
-        int skill_id FK
-        int proficiency_level
-    }
-    CRITERIA {
-        int id PK
-        string code UK
-        string name
-        string type
-        float default_weight
-    }
-    DSS_SESSIONS {
-        int id PK
-        int student_id FK
-        string ahp_matrix_json
-        string weights_json
-        float consistency_ratio
-        string top_results_json
-        datetime created_at
-    }
+    PROVINCES ||--o{ WARDS : "bao gồm (1-N)"
+    PROVINCES ||--o{ LEGACY_ADDRESS_ALIASES : "thuộc tỉnh (1-N)"
+    WARDS ||--o{ LEGACY_ADDRESS_ALIASES : "ánh xạ tới (1-N)"
+    WARDS ||--o{ OFFICES : "đặt văn phòng (1-N)"
+    WARDS ||--o{ STUDENT_PROFILES : "cư trú (1-N)"
+    PROVINCES ||--o{ STUDENT_PROFILES : "tỉnh cư trú (1-N)"
+    WARDS ||--o{ WARD_OFFICE_DISTANCES : "từ xã/phường (1-N)"
+    OFFICES ||--o{ WARD_OFFICE_DISTANCES : "đến văn phòng (1-N)"
+    COMPANIES ||--|{ OFFICES : "sở hữu (1-N)"
+    COMPANIES ||--o{ JOBS : "đăng tuyển (1-N)"
+    OFFICES ||--o{ JOBS : "làm việc tại (1-N)"
+    MAJORS ||--o{ JOBS : "định hướng ngành (1-N)"
+    MAJORS ||--o{ STUDENT_PROFILES : "theo học (1-N)"
+    JOBS ||--o{ JOB_SKILLS : "yêu cầu (1-N)"
+    SKILLS ||--o{ JOB_SKILLS : "tham chiếu (1-N)"
+    STUDENT_PROFILES ||--o{ STUDENT_SKILLS : "đã tích có (1-N)"
+    SKILLS ||--o{ STUDENT_SKILLS : "tham chiếu (1-N)"
+    STUDENT_PROFILES ||--o{ DSS_SESSIONS : "lịch sử phiên (1-N)"
 ```
 
-### 1.4. Thống kê Bộ Dữ liệu Phong phú Minh họa Bài toán
-Bộ dữ liệu được xây dựng dựa trên khảo sát thực tế thị trường tuyển dụng kỹ sư và cử nhân mới tốt nghiệp tại Hà Nội (Viettel, FPT Software, VNG, Shopee, VinBigdata, Samsung R&D, Bosch, LG R&D, Techcombank, MB Bank, MISA, NashTech, Sun*, One Mount, Dolphin Tech, ABB, Siemens, Canon, KPMG...):
-- **Tổng số ngành đào tạo**: 8 ngành (CNTT Khoa học máy tính, Kỹ thuật phần mềm, Khoa học dữ liệu & AI, Điện - Điện tử, Điều khiển & Tự động hóa, Cơ điện tử, Hệ thống thông tin quản lý, Quản trị kinh doanh công nghệ & Logistics).
-- **Tổng số kỹ năng**: 65 kỹ năng chuyên môn, công cụ, ngoại ngữ và kỹ năng mềm.
-- **Tổng số vị trí tuyển dụng**: **153 việc làm** với **852 mối quan hệ yêu cầu kỹ năng (`job_skills`)**.
-- **Tổng số hồ sơ sinh viên mẫu**: **10 hồ sơ sinh viên** đa dạng điểm GPA ($2.68 \to 3.52$), ngoại ngữ và định hướng nghề nghiệp.
 
----
+### 2.2. Tổng quan Quy mô Dữ liệu trong 14 Bảng SQLite
 
-## CHƯƠNG 2. ĐỀ XUẤT PHƯƠNG PHÁP & MÔ HÌNH TOÁN HỌC TRỢ GIÚP QUYẾT ĐỊNH
 
-### 2.1. Kiến trúc Tổng thể Hệ Trợ giúp Quyết định (DSS Architecture)
-Hệ thống được thiết kế tuân thủ kiến trúc chuẩn của một Hệ trợ giúp quyết định hiện đại gồm 4 phân hệ:
-1. **Phân hệ Quản trị Dữ liệu (DBMS - Database Management System)**: Cơ sở dữ liệu SQLite lưu trữ cấu trúc hóa thông tin việc làm, doanh nghiệp, từ điển kỹ năng, hồ sơ năng lực sinh viên và lịch sử phiên ra quyết định.
-2. **Phân hệ Quản trị Mô hình (MBMS - Model Base Management System)**: Kết hợp 5 mô hình con hoạt động nối tiếp:
-   - *Mô hình 1*: Bộ lọc Ràng buộc Cứng & Nới lỏng Mềm (Hard-Constraint Filter with Soft Relaxation).
-   - *Mô hình 2*: Bộ lượng hóa Độ khớp Hồ sơ - Kỹ năng Đa chiều ($C_1 \dots C_6$).
-   - *Mô hình 3*: Mô hình Phân tích Thứ bậc **AHP (Analytic Hierarchy Process)** xác định trọng số ưu tiên cá nhân và kiểm tra tính nhất quán ($CR < 0.10$).
-   - *Mô hình 4*: Mô hình Xếp hạng theo Khoảng cách tới Giải pháp Lý tưởng **TOPSIS** (kèm đối chứng với mô hình **SAW - Simple Additive Weighting**).
-   - *Mô hình 5*: Bộ phân tích Khoảng trống Kỹ năng (**Skill Gap Roadmap**) và Mô phỏng Độ nhạy (**What-If Sensitivity Simulator**).
-3. **Phân hệ Quản trị Giao diện & Đối thoại (DGMS - Dialog Generation and Management System)**: Giao diện Web Dashboard trực quan cho phép sinh viên điều chỉnh ma trận so sánh cặp, xem biểu đồ Radar, kiểm tra ma trận toán học trung gian và chạy mô phỏng giả định.
-4. **Người ra quyết định (Decision Maker)**: Sinh viên tốt nghiệp hoặc Cố vấn học tập / Tư vấn hướng nghiệp.
+| STT | Tên Bảng (SQL) | Số Bản ghi | Vai trò trong Hệ thống |
+| --- | --- | --- | --- |
+| 1 | provinces | 34 dòng | Danh mục 34 Tỉnh/Thành phố trực thuộc Trung ương (Nghị quyết 202/2025/QH15). |
+| 2 | wards | 197 dòng | Danh mục Xã/Phường/Đặc khu theo mô hình chính quyền 2 cấp (gồm đủ 126 xã/phường mới của Hà Nội, TP.HCM và các tỉnh). |
+| 3 | legacy_address_aliases | 29 dòng | Bảng ánh xạ tên Quận/Huyện/Phường cũ sang Xã/Phường mới (hỗ trợ 1 tên cũ -> nhiều phường mới để xác nhận). |
+| 4 | majors | 13 dòng | Danh mục chương trình đào tạo chính thức của ĐHBK Hà Nội (IT1, IT2, IT-E10, IT-E6, IT-E7, IT-E15, EE2, ET1, ME1, EM2...). |
+| 5 | skills | 65 dòng | Danh mục 65 kỹ năng chuyên môn, công cụ, kỹ năng mềm và ngoại ngữ. |
+| 6 | companies | 25 dòng | Danh mục 25 doanh nghiệp tuyển dụng lớn trong và ngoài nước. |
+| 7 | offices | 36 dòng | Danh mục 36 văn phòng làm việc cụ thể tại Hà Nội và TP. Hồ Chí Minh (1 doanh nghiệp có thể có nhiều văn phòng). |
+| 8 | ward_office_distances | 7092 dòng | Bảng lưu khoảng cách một chiều giả lập (Haversine * 1.25, chưa làm tròn) theo khóa ghép (ward_code, office_code). |
+| 9 | jobs | 111 dòng | Danh mục tin tuyển dụng việc làm gắn với văn phòng cụ thể, lĩnh vực (IT / AUTOMATION / OTHER) và điều kiện tối thiểu. |
+| 10 | job_skills | 586 dòng | Bảng liên kết nhiều-nhiều giữa việc làm và kỹ năng yêu cầu (trọng số bắt buộc = 2.0, ưu tiên = 1.0). |
+| 11 | student_profiles | 10 dòng | Bảng lưu hồ sơ sinh viên (bao gồm cả hồ sơ mẫu is_sample=1 và hồ sơ người dùng tạo mới is_sample=0). |
+| 12 | student_skills | 93 dòng | Bảng liên kết nhiều-nhiều lưu các kỹ năng mà sinh viên đã tích chọn Có (trạng thái nhị phân). |
+| 13 | criteria | 4 dòng | Danh mục 4 tiêu chí đánh giá C1 (Kỹ năng), C2 (Lương), C3 (Khoảng cách), C4 (Hồ sơ). |
+| 14 | dss_sessions | 38 dòng | Bảng lưu lịch sử các phiên tư vấn quyết định, gắn nhãn phiên bản mô hình (v1_6criteria / v2_4criteria). |
 
-```mermaid
-flowchart TB
-    subgraph UI["Phân hệ Giao diện Người dùng (DGMS - Web Cockpit)"]
-        U1["1. Nhập Hồ sơ Năng lực & Ràng buộc"]
-        U2["2. Ma trận So sánh Cặp AHP (Saaty 1-9)"]
-        U3["3. Bảng Xếp hạng TOPSIS & Biểu đồ Radar"]
-        U4["4. Giải trình Toán học White-box (X, R, V, A+, A-)"]
-        U5["5. Phân tích Skill Gap & Mô phỏng What-If"]
-    end
 
-    subgraph MBMS["Phân hệ Quản trị Mô hình (Model Base - Python Engine)"]
-        M1["Bộ lọc Ràng buộc Cứng & Soft Relaxation"]
-        M2["Mô hình Lượng hóa 6 Tiêu chí (C1..C6)"]
-        M3["Bộ giải AHP: Vector riêng W, λ_max, CI, CR"]
-        M4["Bộ giải TOPSIS & SAW Đối chứng"]
-        M5["Bộ mô phỏng Độ nhạy & Lộ trình Kỹ năng"]
-    end
+### 2.3. Từ điển Dữ liệu Chi tiết (Đối chiếu trực tiếp từ SQL Schema)
 
-    subgraph DBMS["Phân hệ Quản trị Cơ sở Dữ liệu (SQLite DBMS)"]
-        D1[("153 Việc làm & 25 Doanh nghiệp")]
-        D2[("65 Kỹ năng & 852 Yêu cầu Job-Skill")]
-        D3[("10 Hồ sơ SV Mẫu & Lịch sử Phiên DSS")]
-    end
 
-    U1 --> M1
-    D1 --> M1
-    D2 --> M2
-    M1 --> M2
-    U2 --> M3
-    M2 --> M4
-    M3 --> M4
-    M4 --> U3
-    M4 --> U4
-    M4 --> M5
-    M5 --> U5
-    M4 --> D3
+#### Bảng 2.1: provinces (34 bản ghi) — Danh mục 34 Tỉnh/Thành phố trực thuộc Trung ương (Nghị quyết 202/2025/QH15).
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| code | TEXT | NOT NULL | PK (#1) | — |
+| name | TEXT | NOT NULL | — | — |
+| region | TEXT | NOT NULL | — | — |
+| is_major_hub | INTEGER | NOT NULL | — | 0 |
+| center_lat | REAL | NOT NULL | — | — |
+| center_lng | REAL | NOT NULL | — | — |
+| merged_from | TEXT | NOT NULL | — | — |
+
+
+#### Bảng 2.2: wards (197 bản ghi) — Danh mục Xã/Phường/Đặc khu theo mô hình chính quyền 2 cấp (gồm đủ 126 xã/phường mới của Hà Nội, TP.HCM và các tỉnh).
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| code | TEXT | NOT NULL | PK (#1) | — |
+| province_code | TEXT | NOT NULL | -> provinces.code | — |
+| name | TEXT | NOT NULL | — | — |
+| unit_type | TEXT | NOT NULL | — | — |
+| is_urban_core | INTEGER | NOT NULL | — | 0 |
+| rep_lat | REAL | NOT NULL | — | — |
+| rep_lng | REAL | NOT NULL | — | — |
+| area_note | TEXT | NULLABLE | — | — |
+
+
+#### Bảng 2.3: legacy_address_aliases (29 bản ghi) — Bảng ánh xạ tên Quận/Huyện/Phường cũ sang Xã/Phường mới (hỗ trợ 1 tên cũ -> nhiều phường mới để xác nhận).
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| id | INTEGER | NOT NULL | PK (#1) | — |
+| legacy_keyword | TEXT | NOT NULL | — | — |
+| province_code | TEXT | NOT NULL | -> provinces.code | — |
+| ward_code | TEXT | NOT NULL | -> wards.code | — |
+| hint_note | TEXT | NOT NULL | — | — |
+
+
+#### Bảng 2.4: majors (13 bản ghi) — Danh mục chương trình đào tạo chính thức của ĐHBK Hà Nội (IT1, IT2, IT-E10, IT-E6, IT-E7, IT-E15, EE2, ET1, ME1, EM2...).
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| code | TEXT | NOT NULL | PK (#1) | — |
+| name | TEXT | NOT NULL | — | — |
+| school_faculty | TEXT | NOT NULL | — | — |
+| domain_group | TEXT | NOT NULL | — | — |
+| description | TEXT | NULLABLE | — | — |
+
+
+#### Bảng 2.5: skills (65 bản ghi) — Danh mục 65 kỹ năng chuyên môn, công cụ, kỹ năng mềm và ngoại ngữ.
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| id | INTEGER | NOT NULL | PK (#1) | — |
+| name | TEXT | NOT NULL | — | — |
+| category | TEXT | NOT NULL | — | — |
+| description | TEXT | NULLABLE | — | — |
+
+
+#### Bảng 2.6: companies (25 bản ghi) — Danh mục 25 doanh nghiệp tuyển dụng lớn trong và ngoài nước.
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| id | INTEGER | NOT NULL | PK (#1) | — |
+| name | TEXT | NOT NULL | — | — |
+| short_name | TEXT | NOT NULL | — | — |
+| industry | TEXT | NOT NULL | — | — |
+| size_tier | TEXT | NOT NULL | — | — |
+| rating | REAL | NOT NULL | — | — |
+| website | TEXT | NULLABLE | — | — |
+| description | TEXT | NULLABLE | — | — |
+
+
+#### Bảng 2.7: offices (36 bản ghi) — Danh mục 36 văn phòng làm việc cụ thể tại Hà Nội và TP. Hồ Chí Minh (1 doanh nghiệp có thể có nhiều văn phòng).
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| office_code | TEXT | NOT NULL | PK (#1) | — |
+| company_id | INTEGER | NOT NULL | -> companies.id | — |
+| ward_code | TEXT | NOT NULL | -> wards.code | — |
+| office_name | TEXT | NOT NULL | — | — |
+| street_address | TEXT | NOT NULL | — | — |
+| latitude | REAL | NOT NULL | — | — |
+| longitude | REAL | NOT NULL | — | — |
+
+
+#### Bảng 2.8: ward_office_distances (7092 bản ghi) — Bảng lưu khoảng cách một chiều giả lập (Haversine * 1.25, chưa làm tròn) theo khóa ghép (ward_code, office_code).
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| ward_code | TEXT | NOT NULL | PK (#1), -> wards.code | — |
+| office_code | TEXT | NOT NULL | PK (#2), -> offices.office_code | — |
+| distance_km | REAL | NOT NULL | — | — |
+
+
+#### Bảng 2.9: jobs (111 bản ghi) — Danh mục tin tuyển dụng việc làm gắn với văn phòng cụ thể, lĩnh vực (IT / AUTOMATION / OTHER) và điều kiện tối thiểu.
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| id | INTEGER | NOT NULL | PK (#1) | — |
+| job_code | TEXT | NOT NULL | — | — |
+| company_id | INTEGER | NOT NULL | -> companies.id | — |
+| office_code | TEXT | NOT NULL | -> offices.office_code | — |
+| target_major_code | TEXT | NULLABLE | -> majors.code | — |
+| job_field | TEXT | NOT NULL | — | — |
+| title | TEXT | NOT NULL | — | — |
+| level | TEXT | NOT NULL | — | — |
+| salary_min | REAL | NOT NULL | — | — |
+| salary_max | REAL | NOT NULL | — | — |
+| min_gpa | REAL | NOT NULL | — | 2.5 |
+| min_english_tier | INTEGER | NOT NULL | — | 3 |
+| min_exp_months | INTEGER | NOT NULL | — | 0 |
+| work_mode | TEXT | NOT NULL | — | — |
+| slots | INTEGER | NOT NULL | — | 3 |
+| description | TEXT | NOT NULL | — | — |
+| benefits_summary | TEXT | NOT NULL | — | — |
+
+
+#### Bảng 2.10: job_skills (586 bản ghi) — Bảng liên kết nhiều-nhiều giữa việc làm và kỹ năng yêu cầu (trọng số bắt buộc = 2.0, ưu tiên = 1.0).
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| job_id | INTEGER | NOT NULL | PK (#1), -> jobs.id | — |
+| skill_id | INTEGER | NOT NULL | PK (#2), -> skills.id | — |
+| weight | REAL | NOT NULL | — | 1.0 |
+| is_mandatory | INTEGER | NOT NULL | — | 0 |
+
+
+#### Bảng 2.11: student_profiles (10 bản ghi) — Bảng lưu hồ sơ sinh viên (bao gồm cả hồ sơ mẫu is_sample=1 và hồ sơ người dùng tạo mới is_sample=0).
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| id | INTEGER | NOT NULL | PK (#1) | — |
+| student_code | TEXT | NULLABLE | — | — |
+| full_name | TEXT | NOT NULL | — | — |
+| is_sample | INTEGER | NOT NULL | — | 0 |
+| major_code | TEXT | NOT NULL | -> majors.code | — |
+| gpa | REAL | NOT NULL | — | — |
+| english_tier | INTEGER | NOT NULL | — | — |
+| english_cert | TEXT | NULLABLE | — | — |
+| internship_months | INTEGER | NOT NULL | — | 0 |
+| province_code | TEXT | NOT NULL | -> provinces.code | 'HN' |
+| ward_code | TEXT | NOT NULL | -> wards.code | — |
+| street_address | TEXT | NULLABLE | — | — |
+| min_expected_salary | REAL | NOT NULL | — | 10.0 |
+| max_radius_km | REAL | NOT NULL | — | 25.0 |
+| preferred_work_mode | TEXT | NOT NULL | — | 'Any' |
+| preferred_levels_json | TEXT | NOT NULL | — | '["Intern","Fresher","Junior","Management Trainee"]' |
+| career_goal | TEXT | NULLABLE | — | — |
+| persona_preset | TEXT | NOT NULL | — | 'default_40_30_20_10' |
+| updated_at | TEXT | NOT NULL | — | datetime('now', 'localtime') |
+
+
+#### Bảng 2.12: student_skills (93 bản ghi) — Bảng liên kết nhiều-nhiều lưu các kỹ năng mà sinh viên đã tích chọn Có (trạng thái nhị phân).
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| student_id | INTEGER | NOT NULL | PK (#1), -> student_profiles.id | — |
+| skill_id | INTEGER | NOT NULL | PK (#2), -> skills.id | — |
+
+
+#### Bảng 2.13: criteria (4 bản ghi) — Danh mục 4 tiêu chí đánh giá C1 (Kỹ năng), C2 (Lương), C3 (Khoảng cách), C4 (Hồ sơ).
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| code | TEXT | NOT NULL | PK (#1) | — |
+| sort_order | INTEGER | NOT NULL | — | — |
+| name | TEXT | NOT NULL | — | — |
+| short_name | TEXT | NOT NULL | — | — |
+| type | TEXT | NOT NULL | — | — |
+| unit | TEXT | NOT NULL | — | — |
+| default_weight | REAL | NOT NULL | — | — |
+| description | TEXT | NOT NULL | — | — |
+| formula_note | TEXT | NOT NULL | — | — |
+
+
+#### Bảng 2.14: dss_sessions (38 bản ghi) — Bảng lưu lịch sử các phiên tư vấn quyết định, gắn nhãn phiên bản mô hình (v1_6criteria / v2_4criteria).
+
+
+| Tên cột | Kiểu dữ liệu | Ràng buộc Rỗng | Khóa (PK / FK) | Giá trị mặc định |
+| --- | --- | --- | --- | --- |
+| id | INTEGER | NOT NULL | PK (#1) | — |
+| student_id | INTEGER | NULLABLE | -> student_profiles.id | — |
+| student_name | TEXT | NOT NULL | — | — |
+| model_version | TEXT | NOT NULL | — | 'v2_4criteria' |
+| ahp_matrix_json | TEXT | NOT NULL | — | — |
+| weights_json | TEXT | NOT NULL | — | — |
+| lambda_max | REAL | NOT NULL | — | — |
+| consistency_index | REAL | NOT NULL | — | — |
+| consistency_ratio | REAL | NOT NULL | — | — |
+| top_results_json | TEXT | NOT NULL | — | — |
+| created_at | TEXT | NOT NULL | — | datetime('now', 'localtime') |
+
+
+### 2.4. Nguồn Dữ liệu Tham chiếu và Giả định Mô phỏng Địa lý
+
+- Danh mục hành chính năm 2025: Áp dụng mô hình chính quyền địa phương 2 cấp (Tỉnh/Thành phố -> Xã/Phường/Đặc khu, kết thúc hoạt động cấp quận/huyện từ 01/07/2025) theo Nghị quyết 202/2025/QH15 (34 tỉnh/thành phố), Nghị quyết 1656/NQ-UBTVQH15 (126 xã/phường mới của Hà Nội) và Quyết định 19/2025/QĐ-TTg.
+- Cơ chế tra cứu địa chỉ cũ 1–nhiều: Nhiều phường cũ khi sắp xếp lại được chia vào nhiều phường mới (ví dụ khu vực phường Ngã Tư Sở cũ thuộc quận Đống Đa cũ được phân bổ về Phường Kim Liên [khu vực 319 Tây Sơn], Phường Đống Đa và Phường Khương Đình). Bảng legacy_address_aliases cho phép tìm theo tên cũ và hiển thị các phương án mới để sinh viên xác nhận.
+- Mã chương trình đào tạo chính thức của ĐHBK Hà Nội: Sử dụng đúng mã tuyển sinh của Trường CNTT & Truyền thông SoICT (IT1, IT2, IT-E10, IT-E6, IT-E7, IT-E15), Trường Điện - Điện tử SEEE (EE2, EE-E8, ET1) và các trường/khoa khác (ME1, EM2, MI1, CH1).
+- Giả định mô phỏng khoảng cách: Khoảng cách đi lại một chiều từ tâm đại diện của xã/phường w đến tọa độ văn phòng o được ước tính bằng khoảng cách đường chim bay Haversine (bán kính Trái Đất R = 6371,0 km) nhân hệ số quy đổi đường bộ 1,25. Ví dụ từ Phường Kim Liên (21.0048, 105.8285 — khu vực 319 Tây Sơn) đến FPT Tower Cầu Giấy (21.0282, 105.7885 — số 10 Phạm Văn Bạch) có khoảng cách tính sẵn là 6.1248 km (hiển thị: 6.12 km - Ước tính).
+
+
+## CHƯƠNG 3. ĐIỀU KIỆN LỌC & MÔ HÌNH TOÁN HỌC (C1–C4, AHP 4×4, TOPSIS, SAW)
+
+
+### 3.1. Hệ thống Điều kiện Lọc Đầu vào (Eligibility Filtering)
+
+Một tin tuyển dụng chỉ được đưa vào bảng xếp hạng đa tiêu chí khi thỏa mãn đồng thời các điều kiện địa lý, mong muốn của sinh viên và yêu cầu tối thiểu của nhà tuyển dụng:
+
+- Quy tắc bán kính nội đô & ngưỡng 50 km (tính trên số thực trước khi làm tròn, áp dụng xuyên ranh giới tỉnh): Với tin Onsite và Hybrid, văn phòng phải nằm trong bán kính người dùng chọn R_user (tối đa 50,0 km và bao gồm đúng mốc 50,0 km). Với văn phòng cách xa hơn 50,0 km, chỉ các tin có hình thức Remote mới được xét tuyển (trên giao diện vẫn hiển thị rõ số km ước tính tới văn phòng).
+- Khớp mong muốn cá nhân: Hình thức làm việc trùng với lựa chọn (hoặc 'Any'), cấp độ vị trí nằm trong tập cấp độ mong muốn, và mức lương cao nhất của tin đạt mức kỳ vọng tối thiểu (salary_max >= min_expected_salary).
+- Đạt yêu cầu tối thiểu của nhà tuyển dụng: Sinh viên đã tích chọn đủ 100% kỹ năng bắt buộc (is_mandatory = 1) của tin, đồng thời đạt gpa >= min_gpa, english_tier >= min_english_tier và internship_months >= min_exp_months.
+- Xử lý lý do bị loại & tập rỗng: Mọi tin không đạt đều được ghi nhận lý do loại cụ thể. Khi tập kết quả đủ điều kiện rỗng (0 tin), hệ thống giữ nguyên các điều kiện đã đặt để phản ánh trung thực thực trạng hồ sơ (người dùng có thể mô phỏng tích thêm kỹ năng ở What-If hoặc bật công tắc mở rộng tùy chọn).
+
+
+### 3.2. Công thức Toán học và Hệ số của 4 Tiêu chí Đánh giá (C1 – C4)
+
+
+#### a) Tiêu chí C1 — Kỹ năng (Loại BENEFIT, miền giá trị [0, 100])
+
+Mỗi kỹ năng của sinh viên chỉ có 2 trạng thái nhị phân: x_k = 1 (đã tích Có) hoặc x_k = 0 (chưa tích). Mỗi kỹ năng k yêu cầu trong tin tuyển dụng i mang trọng số w_ik lấy từ bảng job_skills (kỹ năng bắt buộc w_ik = 2,0; kỹ năng ưu tiên w_ik = 1,0). Tin tuyển dụng không yêu cầu kỹ năng cứng đầu vào nhận mặc định C1 = 100 điểm:
+
+
+$$
+C_{1,i} = \begin{cases} 100 & \text{nếu } S_i = \emptyset \\ 100 \times \dfrac{\sum_{k \in S_i} w_{ik} \cdot x_k}{\sum_{k \in S_i} w_{ik}} & \text{nếu } S_i \neq \emptyset \end{cases}
+$$
+
+
+#### b) Tiêu chí C2 — Lương (Loại BENEFIT, đơn vị: Triệu đồng/tháng)
+
+Lấy trung bình cộng dải lương công bố của tin tuyển dụng (đảm bảo tính độc lập hoàn toàn với C1 và C4):
+
+
+$$
+C_{2,i} = \frac{\text{salary\_min}_i + \text{salary\_max}_i}{2}
+$$
+
+
+#### c) Tiêu chí C3 — Khoảng cách (Loại COST - Chi phí, đơn vị: km)
+
+Dùng khoảng cách một chiều ước tính từ xã/phường của sinh viên tới văn phòng cho việc Onsite và Hybrid; việc Remote có chi phí đi lại bằng 0 km:
+
+
+$$
+C_{3,i} = \begin{cases} d_{w, o} = \text{Haversine}(\text{lat}_w, \text{lng}_w, \text{lat}_o, \text{lng}_o) \times 1.25 & \text{nếu work\_mode}_i \in \{\text{Onsite}, \text{Hybrid}\} \\ 0 & \text{nếu work\_mode}_i = \text{Remote} \end{cases}
+$$
+
+
+#### d) Tiêu chí C4 — Hồ sơ (Loại BENEFIT, thang điểm 10)
+
+Điểm Hồ sơ được tổng hợp tuyến tính từ 4 thành phần quy đổi trên thang 10 theo đúng bộ hệ số trọng số:
+
+
+$$
+C_{4,i} = 0.20 \cdot S_{\text{NN}, i} + 0.25 \cdot S_{\text{KN}, i} + 0.15 \cdot S_{\text{GPA}, i} + 0.40 \cdot S_{\text{Ngành}, i}
+$$
+
+Quy tắc quy đổi từng thành phần trên thang 10 như sau:
+
+- Thành phần Ngành (S_Ngành, hệ số 0,40): Với việc CNTT (job_field = 'IT'), nhóm ngành CNTT HUST nhận 10 điểm, nhóm Tự động hóa/ĐTVT nhận 8 điểm, trái ngành nhận 4 điểm. Với việc Tự động hóa (job_field = 'AUTOMATION'), nhóm Tự động hóa nhận 10 điểm, nhóm CNTT HUST nhận 8 điểm, nhóm khác nhận 4 điểm. Với các việc còn lại (job_field = 'OTHER'), đúng mã ngành mục tiêu nhận 10 điểm, khác ngành nhận 4 điểm.
+- Thành phần Kinh nghiệm (S_KN, hệ số 0,25): Khi đạt mức yêu cầu (T_stu >= T_req), S_KN = min(10; 8,0 + 0,25 × (T_stu - T_req)); nếu thấp hơn (khi bật xem mở rộng), S_KN = max(2,0; 8,0 - 1,0 × (T_req - T_stu)).
+- Thành phần Ngoại ngữ (S_NN, hệ số 0,20): Khi đạt bậc yêu cầu (E_stu >= E_req), S_NN = min(10; 8,0 + 1,0 × (E_stu - E_req)); nếu thấp hơn, S_NN = max(2,0; 8,0 - 2,5 × (E_req - E_stu)).
+- Thành phần GPA (S_GPA, hệ số 0,15): Khi đạt chuẩn (G_stu >= G_req), S_GPA = min(10; 8,0 + 2,5 × (G_stu - G_req)); nếu thấp hơn, S_GPA = max(2,0; 8,0 - 6,0 × (G_req - G_stu)).
+
+
+| Loại việc tuyển dụng | Nhóm ngành CNTT HUST (IT1, IT2, IT-E6/E7/E10/E15) | Nhóm Tự động hóa / ĐTVT (EE2, EE-E8, ET1) | Nhóm ngành khác (ME1, EM2, MI1, CH1) |
+| --- | --- | --- | --- |
+| Việc làm CNTT (IT) | 10,0 điểm | 8,0 điểm | 4,0 điểm |
+| Việc làm Tự động hóa (AUTOMATION) | 8,0 điểm | 10,0 điểm | 4,0 điểm |
+| Việc làm lĩnh vực khác (OTHER) | 4,0 điểm | 4,0 điểm | 10,0 điểm (nếu đúng mã ngành), 4,0 điểm (nếu khác) |
+
+
+### 3.3. Xác định Trọng số bằng AHP 4×4 và Xếp hạng bằng TOPSIS / SAW
+
+Ma trận so sánh cặp AHP có kích thước 4×4 theo thứ tự [C1: Kỹ năng, C2: Lương, C3: Khoảng cách, C4: Hồ sơ]. Trọng số mặc định là 40% / 30% / 20% / 10% (ứng với ma trận nhất quán a_jk = w_j / w_k có λ_max = 4,0000 và CR = 0%). Với n = 4, chỉ số ngẫu nhiên Saaty là RI_4 = 0,90; tỷ số nhất quán được kiểm tra theo điều kiện CR = CI / 0,90 < 0,10.
+
+
+$$
+r_{ij} = \frac{x_{ij}}{\sqrt{\sum_{k=1}^{m} x_{kj}^2}}, \quad v_{ij} = w_j \cdot r_{ij}, \quad D_i^+ = \sqrt{\sum_{j=1}^{4}(v_{ij} - v_j^+)^2}, \quad D_i^- = \sqrt{\sum_{j=1}^{4}(v_{ij} - v_j^-)^2}, \quad C_i^* = \frac{D_i^-}{D_i^+ + D_i^-}
+$$
+
+Trong đó A+ lấy giá trị lớn nhất trên các tiêu chí lợi ích (C1, C2, C4) và giá trị nhỏ nhất trên tiêu chí chi phí (C3 - Khoảng cách); ngược lại cho A-. Song song với TOPSIS, hệ thống tính điểm SAW chuẩn hóa Min-Max để đối chứng thứ hạng. Trường hợp chỉ có 1 phương án duy nhất đủ điều kiện (D+ = D- = 0), hệ thống gán C* = 1,0 và SAW = 1,0.
+
+
+## CHƯƠNG 4. VÍ DỤ TÍNH TOÁN THỰC TẾ CÓ THỂ CHẠY LẠI & KẾT QUẢ NGHIỆM THU
+
+
+### 4.1. Ví dụ Chạy Thực tế: Sinh viên tại 319 Tây Sơn, Phường Kim Liên (KV Ngã Tư Sở cũ)
+
+Xét Hồ sơ mẫu #1 trong cơ sở dữ liệu: Nguyễn Minh Quân (CNTT KHMT - 319 Tây Sơn, P. Kim Liên) (MSSV: 20215001), ngành IT1 (Khoa học Máy tính (Computer Science)), GPA = 3.45/4.0, Ngoại ngữ bậc 5 (IELTS 7.0), kinh nghiệm 6 tháng, địa chỉ cư trú tại 'Số 319 Tây Sơn (khu vực Ngã Tư Sở cũ), Phường Kim Liên, Thành phố Hà Nội', bán kính tìm việc R = 25.0 km, lương tối thiểu kỳ vọng 12.0 triệu/tháng.
+
+Minh họa chi tiết cách tính 4 tiêu chí đối với vị trí 'Junior Software Engineer (Python / Backend & AI)' (JOB-002) làm việc tại văn phòng 'FPT Tower Cầu Giấy — Số 10 Phạm Văn Bạch, Phường Cầu Giấy, Thành phố Hà Nội' (Hybrid):
+
+- Khoảng cách một chiều ước tính: Từ Phường Kim Liên (21.0048, 105.8285) đến FPT Tower Cầu Giấy (21.0282, 105.7885): d = Haversine × 1,25 = 6.1248 km (hiển thị 6.12 km - Ước tính, thỏa mãn <= 25,0 km). Vì hình thức là Hybrid nên C3 = 6.12 km.
+- Điểm Kỹ năng (C1): Sinh viên đã tích khớp 6/6 kỹ năng yêu cầu (tổng trọng số đạt 9.0/9.0) => C1 = 100.0 điểm.
+- Điểm Lương trung bình (C2): Dải lương công bố [15.6; 26.1] triệu/tháng => C2 = (15.6 + 26.1) / 2 = 20.85 triệu/tháng.
+- Điểm Hồ sơ (C4): 0.20×10.00 + 0.25×8.00 + 0.15×9.62 + 0.40×10.00 = 9.44 / 10 điểm (trong đó ngành IT1 ứng tuyển việc IT đạt tối đa 10,0 điểm).
+- Kết quả xếp hạng trong tập 21 việc đủ điều kiện (với trọng số AHP mặc định 40% / 30% / 20% / 10%): D+ = 0.04754, D- = 0.07128, C* = 0.59992 (Hạng #12 TOPSIS, Hạng #2 SAW).
+
+
+### 4.2. Bảng Top 10 Việc làm Xếp hạng Cao nhất của Hồ sơ #1 (Trích xuất trực tiếp từ Engine)
+
+
+| Hạng | Mã tin | Vị trí, Văn phòng & Hình thức | C1 (+) | C2 (+) | C3 (-) / KC VP | C4 (+) | C* (TOPSIS) | Hạng SAW |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| #1 | JOB-015 | Fresher AI / Machine Learning Engineer (NLP & GenAI) (Trụ sở MoMo Phú Mỹ Hưng - Remote) | 88.89% | 20.65 tr | 0.0 km (VP: 1433.21 km) | 9.36 | 0.8683 | #5 (0.7389) |
+| #2 | JOB-011 | Fresher AI / Machine Learning Engineer (NLP & GenAI) (VNG Hà Nội Peakview - Hybrid) | 88.89% | 21.1 tr | 1.84 km (VP: 1.84 km) | 9.36 | 0.8232 | #7 (0.7204) |
+| #3 | JOB-005 | Fresher Software Engineer (Python / Backend & AI) (VNG Hà Nội Peakview - Remote) | 100.0% | 16.2 tr | 0.0 km (VP: 1.84 km) | 9.73 | 0.7921 | #1 (0.8365) |
+| #4 | JOB-046 | Fresher Data Scientist / Data Engineer (Trụ sở MoMo Phú Mỹ Hưng - Remote) | 77.78% | 18.3 tr | 0.0 km (VP: 1433.21 km) | 9.39 | 0.7763 | #12 (0.5134) |
+| #5 | JOB-007 | Fresher Software Engineer (Python / Backend & AI) (FPT F-Town Sài Gòn - Remote) | 100.0% | 15.3 tr | 0.0 km (VP: 1417.99 km) | 9.73 | 0.7726 | #3 (0.8177) |
+| #6 | JOB-111 | Chuyên viên Mô hình hóa Định lượng & Phân tích Rủi ro (Quantitative Analyst) (Techcombank Lim Tower - Remote) | 75.0% | 18.65 tr | 0.0 km (VP: 1425.69 km) | 7.02 | 0.7651 | #19 (0.3971) |
+| #7 | JOB-108 | Chuyên viên Mô hình hóa Định lượng & Phân tích Rủi ro (Quantitative Analyst) (Hội sở Techcombank Quang Trung - Hybrid) | 75.0% | 24.05 tr | 3.74 km (VP: 3.74 km) | 6.73 | 0.6956 | #15 (0.4434) |
+| #8 | JOB-109 | Chuyên viên Mô hình hóa Định lượng & Phân tích Rủi ro (Quantitative Analyst) (MB Grand Tower - Onsite) | 75.0% | 18.75 tr | 3.28 km (VP: 3.28 km) | 7.02 | 0.6688 | #20 (0.3495) |
+| #9 | JOB-039 | Fresher Data Scientist / Data Engineer (Hội sở Techcombank Quang Trung - Hybrid) | 77.78% | 18.45 tr | 3.74 km (VP: 3.74 km) | 9.39 | 0.6562 | #14 (0.4599) |
+| #10 | JOB-107 | Chuyên viên Mô hình hóa Định lượng & Phân tích Rủi ro (Quantitative Analyst) (Hội sở Techcombank Quang Trung - Hybrid) | 75.0% | 18.25 tr | 3.74 km (VP: 3.74 km) | 7.02 | 0.6416 | #21 (0.3322) |
+
+
+### 4.3. Thống kê Lý do Loại Tin và Đối chiếu Các Kịch bản Địa lý / What-If
+
+
+| Mã điều kiện | Mô tả lý do không đưa vào bảng xếp hạng (Hồ sơ #1) | Số tin vi phạm |
+| --- | --- | --- |
+| over_50km_not_remote | Văn phòng cách > 50 km nhưng không phải việc Remote | 8 |
+| exceeds_user_radius | Vượt quá bán kính di chuyển đã chọn (<= 50 km) | 4 |
+| work_mode_mismatch | Không khớp hình thức làm việc mong muốn | 0 |
+| level_mismatch | Không khớp cấp độ vị trí tuyển dụng | 0 |
+| below_min_salary | Mức lương tối đa thấp hơn kỳ vọng của sinh viên | 15 |
+| missing_mandatory_skills | Chưa tích đủ 100% kỹ năng bắt buộc của tin | 80 |
+| below_min_gpa | GPA của sinh viên thấp hơn mức tối thiểu yêu cầu | 0 |
+| below_min_english | Trình độ Ngoại ngữ thấp hơn bậc tối thiểu yêu cầu | 0 |
+| below_min_experience | Số tháng Kinh nghiệm thấp hơn mức tối thiểu yêu cầu | 8 |
+
+Tổng hợp kiểm chứng trên các kịch bản địa lý và mô phỏng độ nhạy What-If:
+
+- Kịch bản Nội đô TP. Hồ Chí Minh (Hồ sơ mẫu #8 — Phường Diên Hồng, TP.HCM): Có 9 việc làm đủ điều kiện (gồm các văn phòng tại Khu CNC Tăng Nhơn Phú, Tân Thuận, Bến Thành, Sài Gòn, Tân Bình trong bán kính 25 km và các việc Remote).
+- Kịch bản Xa hơn 50 km (Hồ sơ mẫu #9 — Phường Hải Châu, TP. Đà Nẵng, cách >700 km tới cả Hà Nội và TP.HCM): Có 9 việc làm đủ điều kiện và 100% đều thuộc hình thức Remote (chi phí đi lại C3 = 0 km, vẫn hiển thị đầy đủ khoảng cách ước tính tới văn phòng).
+- Kịch bản Kiểm thử Biên 49,9 / 50,0 / 50,1 km (tới FPT Tower Cầu Giấy với bán kính chọn 50,0 km): Tại Xã Lương Tài (49,90 km) và Phường Phố Hiến (đúng 50,00 km), các tin Onsite/Hybrid tại FPT Tower được chấp nhận; tại Phường Vĩnh Yên (50,10 km), các tin Onsite/Hybrid tại FPT Tower bị loại chính xác với lý do 'over_50km_not_remote'.
+- Kịch bản Mô phỏng What-If (Hồ sơ #1 tích bổ sung Java, Spring Boot và OOP): Số lượng việc đủ điều kiện tăng từ 21 lên 28 tin (mở khóa +7 việc làm gắn nhãn 'Mới đủ điều kiện').
+
+
+## CHƯƠNG 5. HƯỚNG DẪN CHẠY LẠI DỰ ÁN & SỬ DỤNG PHẦN MỀM
+
+Dự án hỗ trợ chạy ở cả 2 chế độ (Máy chủ Python + SQLite hoặc Mở trực tiếp tệp HTML trên trình duyệt) và có bộ kiểm thử tự động:
+
+
+```powershell
+# 1. Nâng cấp / khởi tạo CSDL SQLite v2.0 và xuất dữ liệu chạy trực tiếp
+python backend/database/seed_data.py
+python backend/database/export_frontend_snapshot.py
+
+# 2. Chạy bộ kiểm thử tự động (kiểm tra khóa ngoại, biên 49.9/50/50.1km & đối khớp Python == JS)
+python backend/tests/test_dss_engine.py
+
+# 3. Sinh đồng bộ Báo cáo Markdown (.md) và Microsoft Word (.docx)
+python docs/generate_docx_report.py
+
+# 4. Khởi chạy Máy chủ Web & REST API tại http://127.0.0.1:8000
+python backend/main.py
 ```
-
----
-
-### 2.2. Công thức Toán học Lượng hóa 6 Tiêu chí Đánh giá ($C_1 \dots C_6$)
-
-Trước khi đưa vào ma trận quyết định TOPSIS, hệ thống chuyển đổi dữ liệu thô của hồ sơ sinh viên và từng công việc $i$ thành 6 chỉ số định lượng chuẩn xác:
-
-#### 1. Tiêu chí $C_1$ — Độ khớp Kỹ năng Chuyên môn & Công nghệ (`BENEFIT`, thang $0..100$):
-Gọi $S_i$ là tập kỹ năng mà công việc $i$ yêu cầu. Với mỗi kỹ năng $k \in S_i$, gọi $l_{job,ik} \in \{1..5\}$ là mức độ yêu cầu, $\omega_{ik} \in [0.5, 3.0]$ là trọng số tầm quan trọng của kỹ năng đó trong công việc $i$, và $l_{stu,k} \in \{0..5\}$ là mức độ thành thạo hiện tại của sinh viên. Điểm đáp ứng thành phần $\phi_{ik}$ được tính như sau:
-$$\phi_{ik} = \begin{cases} \min\left(1.08,\; 1.0 + 0.04(l_{stu,k} - l_{job,ik})\right) & \text{nếu } l_{stu,k} \ge l_{job,ik} \text{ (Đạt hoặc vượt yêu cầu)} \\ 0.85 \times \dfrac{l_{stu,k}}{l_{job,ik}} & \text{nếu } 0 < l_{stu,k} < l_{job,ik} \text{ (Đáp ứng một phần)} \\ 0 & \text{nếu } l_{stu,k} = 0 \text{ (Chưa có kỹ năng)} \end{cases}$$
-
-Gọi $m_{miss,i}$ là số lượng kỹ năng **bắt buộc** (`is_mandatory = 1`) mà sinh viên chưa có ($l_{stu,k} = 0$). Điểm độ khớp kỹ năng tổng hợp $C_{1,i}$ là:
-$$C_{1,i} = \left(100 \times \frac{\sum_{k \in S_i} \omega_{ik} \cdot \phi_{ik}}{\sum_{k \in S_i} \omega_{ik}}\right) \times (0.86)^{m_{miss,i}}$$
-
-#### 2. Tiêu chí $C_3$ — Độ phù hợp Học vấn, Chuyên ngành, GPA & Ngoại ngữ (`BENEFIT`, thang $0..10$):
-Kết hợp có trọng số từ 4 yếu tố: Độ tương thích ngành học $F_{major} \in [4.0, 10.0]$ (tra từ ma trận tương thích ngành `MAJOR_AFFINITY`), độ đáp ứng điểm trung bình tích lũy $F_{gpa}$, độ đáp ứng trình độ ngoại ngữ $F_{eng}$ và độ đáp ứng kinh nghiệm thực tập $F_{exp}$:
-$$C_{3,i} = 0.40 \cdot F_{major,i} + 0.25 \cdot F_{gpa,i} + 0.20 \cdot F_{eng,i} + 0.15 \cdot F_{exp,i}$$
-
-#### 3. Tiêu chí $C_2$ — Mức Thu nhập Kỳ vọng dành cho Sinh viên (`BENEFIT`, Triệu VNĐ/tháng):
-Thay vì chỉ lấy trung bình cộng cố định của dải lương $[Sal_{i,\min}, Sal_{i,\max}]$, hệ thống nội suy mức lương offer dự kiến dựa trên năng lực thực tế của sinh viên đối với công việc $i$:
-$$\eta_i = 0.65 \left(\frac{C_{1,i}}{100}\right) + 0.35 \left(\frac{C_{3,i}}{10}\right), \qquad C_{2,i} = Sal_{i,\min} + \eta_i \cdot (Sal_{i,\max} - Sal_{i,\min})$$
-
-#### 4. Tiêu chí $C_4$ — Cơ hội Đào tạo, Mentorship & Thăng tiến (`BENEFIT`, thang $1..10$):
-$$C_{4,i} = \min\left(10.0,\; \text{TrainingScore}_i + \Delta_{\text{level}}\right)$$
-trong đó $\Delta_{\text{level}} = 0.3$ nếu sinh viên mới có ít kinh nghiệm ($\le 4$ tháng) và ứng tuyển vị trí `Fresher` hoặc `Management Trainee` (nơi có chương trình đào tạo bài bản).
-
-#### 5. Tiêu chí $C_5$ — Phúc lợi, Văn hóa & Uy tín Doanh nghiệp (`BENEFIT`, thang $1..10$):
-$$C_{5,i} = 0.70 \cdot \text{WelfareScore}_i + 0.30 \cdot (2.0 \times \text{CompanyRating}_i)$$
-
-#### 6. Tiêu chí $C_6$ — Chi phí Khoảng cách Di chuyển & Áp lực OT (`COST` - Càng nhỏ càng tốt, thang $1..10$):
-Khoảng cách di chuyển hiệu dụng $d_{eff,i}$ được điều chỉnh theo hình thức làm việc ($0.25 d_i$ nếu `Remote`, $0.65 d_i$ nếu `Hybrid`, và $1.0 d_i$ nếu `Onsite`):
-$$C_{6,i} = 0.45 \cdot \min\left(10.0, \max\left(1.0, \frac{d_{eff,i}}{2.0}\right)\right) + 0.55 \cdot \text{OvertimePressureScore}_i$$
-
----
-
-### 2.3. Mô hình Xác định Trọng số Tiêu chí bằng AHP (Analytic Hierarchy Process)
-
-Phương pháp **AHP** do GS. Thomas L. Saaty đề xuất cho phép chuyển đổi các phán đoán so sánh cặp định tính của sinh viên thành vector trọng số định lượng chặt chẽ và kiểm soát được mâu thuẫn tư duy:
-
-1. **Thiết lập Ma trận So sánh Cặp $A = [a_{jk}]_{n \times n}$ ($n = 6$)**:
-   - Phần tử $a_{jk}$ biểu thị mức độ quan trọng của tiêu chí $C_j$ so với tiêu chí $C_k$ theo thang đo Saaty từ $1$ (ngang nhau) đến $9$ (quan trọng hơn tuyệt đối).
-   - Ma trận thỏa mãn tính chất đối xứng nghịch đảo: $a_{jj} = 1$ và $a_{kj} = \dfrac{1}{a_{jk}}$ với mọi $j, k = 1 \dots 6$.
-2. **Chuẩn hóa Ma trận theo Cột và Tính Vector Trọng số $W = [w_1, w_2, \dots, w_6]^T$**:
-   $$n_{jk} = \frac{a_{jk}}{\sum_{p=1}^{n} a_{pk}}, \qquad w_j = \frac{1}{n} \sum_{k=1}^{n} n_{jk}, \qquad \sum_{j=1}^{n} w_j = 1.0$$
-3. **Kiểm định Tính Nhất quán (Consistency Verification)**:
-   - Tính vector tổng trọng số $A \cdot W$ và giá trị riêng lớn nhất $\lambda_{\max}$:
-     $$\lambda_{\max} = \frac{1}{n} \sum_{j=1}^{n} \frac{(A \cdot W)_j}{w_j}$$
-   - Tính Chỉ số Nhất quán ($CI$ - Consistency Index) và Tỷ số Nhất quán ($CR$ - Consistency Ratio):
-     $$CI = \frac{\lambda_{\max} - n}{n - 1}, \qquad CR = \frac{CI}{RI_n}$$
-   - Với $n = 6$ tiêu chí, chỉ số ngẫu nhiên chuẩn của Saaty là **$RI_6 = 1.24$**.
-   - **Quy tắc ra quyết định**:
-     - Nếu $CR < 0.10$ ($10\%$): Ma trận so sánh cặp đảm bảo tính nhất quán bắc cầu, trọng số $W$ được chấp nhận.
-     - Nếu $CR \ge 0.10$: Hệ thống tự động định vị cặp tiêu chí $(j, k)$ có sai lệch logarit lớn nhất $\epsilon_{jk} = \left|\ln(a_{jk}) - \ln\left(\dfrac{w_j}{w_k}\right)\right|$ và gợi ý giá trị hiệu chỉnh $a_{jk}^* \approx \dfrac{w_j}{w_k}$.
-
----
-
-### 2.4. Mô hình Xếp hạng Phương án bằng TOPSIS
-
-Sau khi có danh sách $m$ công việc vượt qua bước lọc ràng buộc và vector trọng số $W = [w_1 \dots w_6]^T$ từ AHP, hệ thống áp dụng thuật toán **TOPSIS** (Hwang & Yoon, 1981):
-
-- **Bước 1: Lập Ma trận Quyết định Gốc $X = [x_{ij}]_{m \times 6}$**, trong đó $x_{ij}$ là điểm của công việc $i$ tại tiêu chí $C_j$.
-- **Bước 2: Chuẩn hóa Vector Euclid để khử đơn vị đo**:
-  $$r_{ij} = \frac{x_{ij}}{\sqrt{\sum_{k=1}^{m} x_{kj}^2}}, \qquad i = 1 \dots m;\; j = 1 \dots 6$$
-- **Bước 3: Xây dựng Ma trận Chuẩn hóa có Trọng số $V = [v_{ij}]_{m \times 6}$**:
-  $$v_{ij} = w_j \cdot r_{ij}$$
-- **Bước 4: Xác định Giải pháp Lý tưởng Tốt ($A^+$) và Giải pháp Lý tưởng Xấu ($A^-$)**:
-  Do $J^+ = \{C_1, C_2, C_3, C_4, C_5\}$ là tập tiêu chí lợi ích (`BENEFIT`) và $J^- = \{C_6\}$ là tiêu chí chi phí (`COST`):
-  $$A^+ = \{v_1^+, v_2^+, \dots, v_6^+\} \quad \text{với } v_j^+ = \begin{cases} \max_i v_{ij} & \text{nếu } j \in J^+ \\ \min_i v_{ij} & \text{nếu } j \in J^- \end{cases}$$
-  $$A^- = \{v_1^-, v_2^-, \dots, v_6^-\} \quad \text{với } v_j^- = \begin{cases} \min_i v_{ij} & \text{nếu } j \in J^+ \\ \max_i v_{ij} & \text{nếu } j \in J^- \end{cases}$$
-- **Bước 5: Tính Khoảng cách Euclid $D_i^+$ và $D_i^-$ của mỗi công việc tới $A^+$ và $A^-$**:
-  $$D_i^+ = \sqrt{\sum_{j=1}^{6} (v_{ij} - v_j^+)^2}, \qquad D_i^- = \sqrt{\sum_{j=1}^{6} (v_{ij} - v_j^-)^2}$$
-- **Bước 6: Tính Hệ số Tương tự Lý tưởng $C_i^*$ và Xếp hạng**:
-  $$C_i^* = \frac{D_i^-}{D_i^+ + D_i^-}, \qquad C_i^* \in [0, 1]$$
-  Phương án có $C_i^*$ càng gần $1.0$ thì càng gần giải pháp lý tưởng tốt $A^+$ và càng xa giải pháp lý tưởng xấu $A^-$.
-
----
-
-## CHƯƠNG 3. KẾT QUẢ THỰC NGHIỆM & CÀI ĐẶT HỆ THỐNG
-
-### 3.1. Thực nghiệm Minh họa trên Hồ sơ Sinh viên Mẫu #1
-- **Sinh viên**: Nguyễn Minh Quân (`MSSV: 20215001`), Ngành Khoa học Dữ liệu & AI (`DS1`), `GPA = 3.45/4.0`, `IELTS 7.0` (Bậc 5), Thực tập `6 tháng`, sở hữu 11 kỹ năng (Python 5/5, Machine Learning 4/5, Deep Learning 4/5, NLP/LLM 4/5, Pandas/NumPy 5/5, SQL 4/5...).
-- **Cấu hình AHP**: `growth_focused` (Ưu tiên Đào tạo & Phát triển sự nghiệp).
-  - Kết quả tính AHP: $W = [0.2706,\; 0.1282,\; 0.1282,\; 0.2706,\; 0.1112,\; 0.0912]^T$.
-  - Kiểm định nhất quán: $\lambda_{\max} = 6.0085$, $CI = 0.0017$, **$CR = 0.0014 = 0.14\% < 10\%$** (Hoàn toàn nhất quán).
-- **Kết quả lọc và xếp hạng TOPSIS**:
-  - Từ 153 việc làm trong CSDL, hệ thống lọc ra các vị trí phù hợp với nhóm ngành AI/Data/CNTT và thỏa mãn ràng buộc lương $\ge 13.0$ triệu VNĐ, khoảng cách $\le 14.0$ km.
-  - **Top 5 Việc làm Khuyến nghị Cao nhất**:
-
-| Hạng TOPSIS | Mã CV | Vị trí Tuyển dụng & Doanh nghiệp | $C_1$ (Kỹ năng) | $C_2$ (Lương dự kiến) | $C_3$ (Hồ sơ) | $C_4$ (Đào tạo) | $C_5$ (Phúc lợi) | $C_6$ (Chi phí) | $D_i^+$ | $D_i^-$ | **$C_i^*$** | Hạng SAW |
-| :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **#1** | `JOB-058` | **Fresher AI / ML Engineer (NLP & GenAI) - VNG** | 95.8% | 23.62 tr | 9.68 | 9.60 | 9.31 | 4.86 | 0.0061 | 0.0785 | **0.9279** | #1 |
-| **#2** | `JOB-056` | **Fresher AI / ML Engineer (NLP & GenAI) - FPT Smart Cloud** | 95.8% | 22.84 tr | 9.68 | 9.50 | 8.85 | 5.29 | 0.0091 | 0.0762 | **0.8933** | #2 |
-| **#3** | `JOB-059` | **Fresher AI / ML Engineer (NLP & GenAI) - MoMo** | 95.8% | 23.54 tr | 9.68 | 9.20 | 9.01 | 5.19 | 0.0095 | 0.0754 | **0.8881** | #3 |
-| **#4** | `JOB-054` | **Fresher AI / ML Engineer (NLP & GenAI) - VinBigdata** | 95.8% | 22.92 tr | 9.68 | 9.30 | 9.02 | 5.65 | 0.0108 | 0.0748 | **0.8738** | #4 |
-| **#5** | `JOB-065` | **Junior Data Scientist (Risk & Recommendation) - Techcombank** | 94.0% | 23.38 tr | 9.68 | 9.40 | 9.31 | 5.18 | 0.0112 | 0.0744 | **0.8692** | #5 |
-
-### 3.2. Hướng dẫn Khởi chạy và Sử dụng Phần mềm
-1. **Cách 1 (Khởi chạy đầy đủ Backend SQLite + Giao diện Web trên cổng 8000)**:
-   - Nháy đúp vào tệp `run_dss_app.bat` ở thư mục gốc (hoặc chạy lệnh `python backend/main.py`), sau đó mở trình duyệt tại địa chỉ `http://127.0.0.1:8000`.
-2. **Cách 2 (Mở nhanh Giao diện trực tiếp)**:
-   - Mở trực tiếp tệp `frontend/index.html` trên trình duyệt Web bất kỳ (Chrome, Edge, Firefox). Hệ thống tích hợp sẵn bản Snapshot toàn bộ 153 việc làm từ SQLite để tính toán và hiển thị ngay lập tức.
 

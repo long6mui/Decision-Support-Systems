@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="880" viewBox="0 0 1500 880">
+<rect width="100%" height="100%" fill="white"/>
+<polyline points="260,180 260,300" fill="none" stroke="#475569" stroke-width="4"/>
+<polygon points="260,300 253.47551698833155,286.49329346470984 266.52448301166845,286.49329346470984" fill="#475569"/>
+<polyline points="440,180 440,230 1000,230 1000,380 1030,380" fill="none" stroke="#475569" stroke-width="4"/>
+<polygon points="1030,380 1016.4932934647098,386.52448301166845 1016.4932934647098,373.47551698833155" fill="#475569"/>
+<polyline points="1240,180 1240,300" fill="none" stroke="#475569" stroke-width="4"/>
+<polygon points="1240,300 1233.4755169883315,286.49329346470984 1246.5244830116685,286.49329346470984" fill="#475569"/>
+<polyline points="260,520 260,660" fill="none" stroke="#475569" stroke-width="4"/>
+<polygon points="260,660 253.47551698833155,646.4932934647098 266.52448301166845,646.4932934647098" fill="#475569"/>
+<polyline points="470,410 540,410" fill="none" stroke="#475569" stroke-width="4"/>
+<polygon points="540,410 526.4932934647098,416.52448301166845 526.4932934647098,403.47551698833155" fill="#475569"/>
+<polyline points="1240,520 1240,660" fill="none" stroke="#475569" stroke-width="4"/>
+<polygon points="1240,660 1233.4755169883315,646.4932934647098 1246.5244830116685,646.4932934647098" fill="#475569"/>
+<polyline points="540,755 470,755" fill="none" stroke="#475569" stroke-width="4"/>
+<polygon points="470,755 483.50670653529016,748.4755169883315 483.50670653529016,761.5244830116685" fill="#475569"/>
+<polyline points="960,755 1030,755" fill="none" stroke="#475569" stroke-width="4"/>
+<polygon points="1030,755 1016.4932934647098,761.5244830116685 1016.4932934647098,748.4755169883315" fill="#475569"/>
+<text x="274" y="255" font-family="Arial" font-size="25" fill="#334155">1:N</text>
+<text x="694" y="225" font-family="Arial" font-size="25" fill="#334155">1:N</text>
+<text x="1254" y="255" font-family="Arial" font-size="25" fill="#334155">1:N</text>
+<text x="274" y="603" font-family="Arial" font-size="25" fill="#334155">1:N</text>
+<text x="475" y="395" font-family="Arial" font-size="25" fill="#334155">1:N</text>
+<text x="1254" y="603" font-family="Arial" font-size="25" fill="#334155">1:N</text>
+<text x="474" y="743" font-family="Arial" font-size="25" fill="#334155">1:N</text>
+<text x="965" y="743" font-family="Arial" font-size="25" fill="#334155">1:N</text>
+<rect x="50" y="30" width="420" height="150" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+<rect x="52" y="32" width="416" height="45" fill="#dbeafe"/>
+<text x="66" y="63" font-family="Arial" font-weight="bold" font-size="29">MAJORS</text>
+<text x="66" y="115" font-family="Arial" font-size="25">PK id; code UNIQUE</text>
+<text x="66" y="149" font-family="Arial" font-size="25">Danh mục ngành</text>
+<rect x="540" y="30" width="420" height="150" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+<rect x="542" y="32" width="416" height="45" fill="#dbeafe"/>
+<text x="556" y="63" font-family="Arial" font-weight="bold" font-size="29">CRITERIA</text>
+<text x="556" y="115" font-family="Arial" font-size="25">PK id; code UNIQUE</text>
+<text x="556" y="149" font-family="Arial" font-size="25">Cấu hình, chưa có liên kết FK</text>
+<rect x="1030" y="30" width="420" height="150" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+<rect x="1032" y="32" width="416" height="45" fill="#dbeafe"/>
+<text x="1046" y="63" font-family="Arial" font-weight="bold" font-size="29">COMPANIES</text>
+<text x="1046" y="115" font-family="Arial" font-size="25">PK id</text>
+<text x="1046" y="149" font-family="Arial" font-size="25">Tên, điểm doanh nghiệp</text>
+<rect x="50" y="300" width="420" height="220" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+<rect x="52" y="302" width="416" height="45" fill="#dbeafe"/>
+<text x="66" y="333" font-family="Arial" font-weight="bold" font-size="29">STUDENT_PROFILES</text>
+<text x="66" y="385" font-family="Arial" font-size="25">PK id; FK major_id</text>
+<text x="66" y="419" font-family="Arial" font-size="25">GPA, ngoại ngữ, kinh nghiệm</text>
+<text x="66" y="453" font-family="Arial" font-size="25">Giới hạn, ưu tiên cá nhân</text>
+<rect x="540" y="300" width="420" height="220" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+<rect x="542" y="302" width="416" height="45" fill="#dbeafe"/>
+<text x="556" y="333" font-family="Arial" font-weight="bold" font-size="29">DSS_SESSIONS</text>
+<text x="556" y="385" font-family="Arial" font-size="25">PK id; FK student_id (NULL)</text>
+<text x="556" y="419" font-family="Arial" font-size="25">Ma trận, trọng số JSON</text>
+<text x="556" y="453" font-family="Arial" font-size="25">CR, kết quả Top, thời điểm</text>
+<rect x="1030" y="300" width="420" height="220" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+<rect x="1032" y="302" width="416" height="45" fill="#dbeafe"/>
+<text x="1046" y="333" font-family="Arial" font-weight="bold" font-size="29">JOBS</text>
+<text x="1046" y="385" font-family="Arial" font-size="25">PK id; FK company_id</text>
+<text x="1046" y="419" font-family="Arial" font-size="25">FK target_major_id</text>
+<text x="1046" y="453" font-family="Arial" font-size="25">Lương, yêu cầu, điểm nền</text>
+<rect x="50" y="660" width="420" height="190" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+<rect x="52" y="662" width="416" height="45" fill="#dbeafe"/>
+<text x="66" y="693" font-family="Arial" font-weight="bold" font-size="29">STUDENT_SKILLS</text>
+<text x="66" y="745" font-family="Arial" font-size="25">PK id; FK student_id, skill_id</text>
+<text x="66" y="779" font-family="Arial" font-size="25">UNIQUE(student_id, skill_id)</text>
+<text x="66" y="813" font-family="Arial" font-size="25">proficiency_level</text>
+<rect x="540" y="660" width="420" height="190" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+<rect x="542" y="662" width="416" height="45" fill="#dbeafe"/>
+<text x="556" y="693" font-family="Arial" font-weight="bold" font-size="29">SKILLS</text>
+<text x="556" y="745" font-family="Arial" font-size="25">PK id; name UNIQUE</text>
+<text x="556" y="779" font-family="Arial" font-size="25">Tên, nhóm kỹ năng</text>
+<rect x="1030" y="660" width="420" height="190" fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+<rect x="1032" y="662" width="416" height="45" fill="#dbeafe"/>
+<text x="1046" y="693" font-family="Arial" font-weight="bold" font-size="29">JOB_SKILLS</text>
+<text x="1046" y="745" font-family="Arial" font-size="25">PK id; FK job_id, skill_id</text>
+<text x="1046" y="779" font-family="Arial" font-size="25">UNIQUE(job_id, skill_id)</text>
+<text x="1046" y="813" font-family="Arial" font-size="25">Mức yêu cầu; cờ bắt buộc</text>
+</svg>

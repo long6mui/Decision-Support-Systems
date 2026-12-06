@@ -1,35 +1,69 @@
 # -*- coding: utf-8 -*-
 """
-Script khởi tạo Cơ sở dữ liệu (SQLite) & Dữ liệu mẫu phong phú cho đề tài:
-HỆ TRỢ GIÚP QUYẾT ĐỊNH: TRỢ GIÚP SINH VIÊN TỐT NGHIỆP TÌM VIỆC LÀM
-Đại học Bách Khoa Hà Nội (HUST)
+Script nâng cấp & khởi tạo Cơ sở dữ liệu (SQLite v2.0) cho đề tài:
+HỆ TRỢ GIÚP QUYẾT ĐỊNH: TRỢ GIÚP SINH VIÊN TỐT NGHIỆP TÌM VIỆC LÀM (HUST CareerDSS v2.0)
+
+Đặc điểm:
+- Chuẩn hóa 3NF gồm 14 bảng: provinces, wards, legacy_address_aliases, majors, skills,
+  companies, offices, ward_office_distances, jobs, job_skills, student_profiles,
+  student_skills, criteria, dss_sessions.
+- Bảo toàn lịch sử tư vấn (dss_sessions) từ bản cũ (gắn model_version = 'v1_6criteria')
+  và các hồ sơ người dùng tự tạo (is_sample = 0) khi nâng cấp trên bản sao cục bộ.
+- Tính sẵn khoảng cách một chiều Haversine * 1.25 (không làm tròn sớm) cho mọi cặp (ward_code, office_code).
 """
+
+from __future__ import annotations
 
 import json
 import os
 import random
 import sqlite3
+import sys
 from pathlib import Path
+from typing import Any, Dict, List, Tuple
 
 BASE_DIR = Path(__file__).resolve().parent
+ROOT_DIR = BASE_DIR.parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from backend.database.vn_admin_2025 import (
+    ALL_WARDS_2025,
+    FPT_TOWER_LAT,
+    FPT_TOWER_LNG,
+    LEGACY_ADDRESS_ALIASES,
+    PROVINCES_2025,
+    haversine_road_km,
+)
+
 SCHEMA_PATH = BASE_DIR / "schema.sql"
 DB_PATH = BASE_DIR / "dss_job_matching.db"
 SEED_EXPORT_JSON = BASE_DIR / "seed_preview.json"
 
-# 1. Danh mục 8 ngành đào tạo tiêu biểu tại ĐHBK Hà Nội (HUST)
-MAJORS = [
-    ("IT1", "Khoa học Máy tính (Computer Science)", "Trường CNTT & Truyền thông (SoICT)", "Chuyên sâu về AI, Khoa học dữ liệu, Thuật toán, Hệ thống phần mềm thông minh."),
-    ("IT2", "Kỹ thuật Máy tính & Phần mềm (Software/Computer Eng.)", "Trường CNTT & Truyền thông (SoICT)", "Chuyên sâu về phát triển phần mềm, Web/Mobile, Cloud, DevOps, Hệ thống nhúng."),
-    ("DS1", "Khoa học Dữ liệu & Trí tuệ Nhân tạo (Data Science & AI)", "Trường CNTT & Truyền thông (SoICT)", "Chuyên sâu về Machine Learning, Deep Learning, NLP, Computer Vision, Big Data Engineering."),
-    ("EE1", "Kỹ thuật Điện - Điện tử Viễn thông", "Trường Điện - Điện tử (SEEE)", "Thiết kế vi mạch, phần cứng, IoT, hệ thống viễn thông 5G, năng lượng thông minh."),
-    ("EE2", "Kỹ thuật Điều khiển & Tự động hóa", "Trường Điện - Điện tử (SEEE)", "PLC, SCADA, Robotics, Điều khiển quá trình công nghiệp, Nhà máy thông minh."),
-    ("ME1", "Kỹ thuật Cơ điện tử (Mechatronics)", "Trường Cơ khí (SME)", "Thiết kế cơ khí CAD/CAM/CAE, Robot công nghiệp, Hệ thống cơ điện tử tích hợp."),
-    ("EM1", "Hệ thống Thông tin Quản lý (MIS & Business Analytics)", "Trường Kinh tế (SEM)", "Phân tích nghiệp vụ (BA), ERP, Quản trị dự án CNTT, Phân tích dữ liệu kinh doanh."),
-    ("EM2", "Quản trị Kinh doanh Công nghệ & Logistics", "Trường Kinh tế (SEM)", "Vận hành chuỗi cung ứng, Quản lý sản phẩm (Product), Digital Marketing, FinTech Operations."),
+# 1. Danh mục Chương trình Đào tạo Chính thức tại ĐHBK Hà Nội (HUST)
+MAJORS: List[Tuple[str, str, str, str, str]] = [
+    # Nhóm CNTT HUST (domain_group = 'IT_HUST')
+    ("IT1", "Khoa học Máy tính (Computer Science)", "Trường CNTT & Truyền thông (SoICT)", "IT_HUST", "Chương trình mũi nhọn về AI, Khoa học dữ liệu, Thuật toán và Hệ thống thông minh."),
+    ("IT2", "Kỹ thuật Máy tính (Computer Engineering)", "Trường CNTT & Truyền thông (SoICT)", "IT_HUST", "Chương trình chuyên sâu Kỹ thuật phần mềm, Mạng, Cloud, Hệ thống nhúng & An toàn thông tin."),
+    ("IT-E10", "Khoa học Dữ liệu và Trí tuệ Nhân tạo (Data Science & AI)", "Trường CNTT & Truyền thông (SoICT)", "IT_HUST", "Chương trình tiên tiến giảng dạy bằng tiếng Anh về Machine Learning, Deep Learning, LLM & Big Data."),
+    ("IT-E6", "Công nghệ Thông tin Việt - Nhật (HEDSPI)", "Trường CNTT & Truyền thông (SoICT)", "IT_HUST", "Chương trình đào tạo Kỹ sư CNTT chất lượng cao định hướng thị trường Nhật Bản & Toàn cầu."),
+    ("IT-E7", "Công nghệ Thông tin Toàn cầu (Global ICT)", "Trường CNTT & Truyền thông (SoICT)", "IT_HUST", "Chương trình tiên tiến đào tạo Kỹ sư phần mềm & hệ thống quốc tế bằng tiếng Anh."),
+    ("IT-E15", "An toàn Không gian số (Cyber Security)", "Trường CNTT & Truyền thông (SoICT)", "IT_HUST", "Chương trình tiên tiến chuyên sâu về An ninh mạng, Bảo mật ứng dụng và Điều tra số."),
+
+    # Nhóm Tự động hóa & Điện tử - Viễn thông (domain_group = 'AUTOMATION')
+    ("EE2", "Kỹ thuật Điều khiển và Tự động hóa", "Trường Điện - Điện tử (SEEE)", "AUTOMATION", "Điều khiển tự động, PLC/SCADA, Robot công nghiệp, Hệ thống điều khiển nhúng & Nhà máy thông minh."),
+    ("EE-E8", "Điều khiển và Tự động hóa (Chương trình tiên tiến)", "Trường Điện - Điện tử (SEEE)", "AUTOMATION", "Chương trình tiên tiến về Robotics, Tự động hóa quá trình và IoT công nghiệp."),
+    ("ET1", "Kỹ thuật Điện tử - Viễn thông", "Trường Điện - Điện tử (SEEE)", "AUTOMATION", "Thiết kế vi mạch VLSI/FPGA, Phần cứng nhúng, IoT và Mạng viễn thông thế hệ mới."),
+
+    # Nhóm Ngành khác / Trái ngành khi ứng tuyển CNTT (domain_group = 'OTHER')
+    ("ME1", "Kỹ thuật Cơ điện tử (Mechatronics)", "Trường Cơ khí (SME)", "OTHER", "Thiết kế cơ khí CAD/CAM/CAE, hệ thống cơ điện tử và dây chuyền sản xuất tự động."),
+    ("EM2", "Quản trị Kinh doanh & Phân tích Kinh doanh (Business Analytics)", "Trường Kinh tế (SEM)", "OTHER", "Phân tích nghiệp vụ, quản trị sản phẩm, chuỗi cung ứng số và vận hành doanh nghiệp."),
+    ("MI1", "Toán - Tin (Mathematics and Informatics)", "Khoa Toán - Tin (FAMI)", "OTHER", "Mô hình hóa toán học, tối ưu hóa, thống kê ứng dụng và tính toán khoa học."),
+    ("CH1", "Kỹ thuật Hóa học / Vật liệu (Trái ngành kỹ thuật)", "Trường Hóa & Khoa học Sự sống / Vật liệu", "OTHER", "Đại diện sinh viên khối kỹ thuật khác chuyển hướng sang công nghệ / dữ liệu."),
 ]
 
-# 2. Danh mục 65 kỹ năng phân theo 8 nhóm
-SKILLS = [
+# 2. Danh mục 65 Kỹ năng (Ở phía sinh viên dùng trạng thái tích chọn Có/Không)
+SKILLS: List[Tuple[str, str, str]] = [
     # Programming (1..12)
     ("Python", "Programming", "Ngôn ngữ lập trình đa dụng cho AI, Data, Backend"),
     ("Java", "Programming", "Ngôn ngữ lập trình hướng đối tượng cho hệ thống Enterprise/Ngân hàng"),
@@ -79,7 +113,7 @@ SKILLS = [
     ("Redis / Elasticsearch / Message Queue", "System_DevOps", "Tối ưu bộ nhớ đệm và tìm kiếm toàn văn"),
 
     # Embedded_Hardware (41..48)
-    ("Vi điều khiển (STM32 / ARM / ESP32)", "Embedded_Hardware", "Lập trình固件 (Firmware) cho thiết bị nhúng và IoT"),
+    ("Vi điều khiển (STM32 / ARM / ESP32)", "Embedded_Hardware", "Lập trình Firmware cho thiết bị nhúng và IoT"),
     ("RTOS / Embedded Linux", "Embedded_Hardware", "Hệ điều hành thời gian thực cho hệ thống nhúng"),
     ("Thiết kế Vi mạch (Verilog / VHDL / FPGA)", "Embedded_Hardware", "Thiết kế IC số, ASIC, FPGA Verification"),
     ("Thiết kế Mạch PCB (Altium / OrCAD)", "Embedded_Hardware", "Thiết kế sơ đồ nguyên lý và mạch in phần cứng"),
@@ -112,1098 +146,1009 @@ SKILLS = [
     ("Tiếng Hàn / Tiếng Trung Giao tiếp", "Language", "Làm việc tại các tập đoàn FDI Hàn Quốc / Đài Loan / Trung Quốc"),
 ]
 
-# 3. Danh mục 25 Doanh nghiệp Tuyển dụng tại Việt Nam
-COMPANIES = [
-    ("Tập đoàn Công nghiệp - Viễn thông Quân đội (Viettel)", "Viettel", "Telecom, AI, CyberSecurity & Aerospace", "Enterprise", 4.5, "Cầu Giấy", "Hà Nội", "https://viettel.com.vn", "Tập đoàn công nghệ - viễn thông hàng đầu Việt Nam với chế độ đãi ngộ và thưởng quý/năm rất tốt cho kỹ sư Bách Khoa."),
-    ("FPT Software", "FPT Software", "Global IT Services & Digital Transformation", "Enterprise", 4.1, "Thạch Thất (Hòa Lạc) / Cầu Giấy", "Hà Nội", "https://fptsoftware.com", "Công ty phần mềm lớn nhất Việt Nam, có chương trình Fresher Academy đào tạo bài bản và cơ hội onsite Nhật, Mỹ, Châu Âu."),
-    ("VNG Corporation", "VNG", "Internet, Cloud, Gaming, Zalo & AI", "Large", 4.4, "Đống Đa", "Hà Nội", "https://vng.com.vn", "Kỳ lân công nghệ Việt Nam, môi trường kỹ thuật chuyên sâu, đãi ngộ cao cho Fresher/Junior xuất sắc."),
-    ("Shopee / Sea Group Vietnam", "Shopee VN", "E-Commerce & FinTech (ShopeePay)", "MNC", 4.3, "Ba Đình", "Hà Nội", "https://careers.shopee.vn", "Tập đoàn thương mại điện tử hàng đầu Đông Nam Á, nổi tiếng với chương trình Global Leaders Program và kỹ sư dữ liệu."),
-    ("VinBigdata / Vingroup Tech", "VinBigdata", "Generative AI, Smart City & Automotive AI", "Large", 4.2, "Long Biên", "Hà Nội", "https://vinbigdata.com", "Nghiên cứu và phát triển các giải pháp AI, LLM tiếng Việt, trợ lý ảo ViVi với mức lương cạnh tranh."),
-    ("Samsung R&D Institute Vietnam (SRV)", "Samsung R&D", "Mobile R&D, Embedded, AI & Network", "MNC", 4.4, "Bắc Từ Liêm (Tây Hồ Tây)", "Hà Nội", "https://samsung.com/vn", "Trung tâm R&D lớn nhất Đông Nam Á của Samsung, tuyển dụng quy mô lớn sinh viên tốt nghiệp HUST qua kỳ thi GSAT/SW Test."),
-    ("Bosch Global Software Technologies Vietnam", "Bosch VN", "Automotive Embedded, IoT & Enterprise IT", "MNC", 4.5, "Ba Đình", "Hà Nội", "https://bosch.com.vn", "Tập đoàn công nghệ Đức với môi trường làm việc chuẩn Âu, cân bằng cuộc sống (Work-Life Balance) và đào tạo chuyên sâu."),
-    ("LG Electronics Development Vietnam (LGDV)", "LG R&D", "Automotive Infotainment, WebOS & Embedded", "MNC", 4.3, "Nam Từ Liêm (Keangnam)", "Hà Nội", "https://lg.com/vn", "Trung tâm R&D phần mềm ô tô và thiết bị thông minh của LG tại Hà Nội, đãi ngộ tốt cho kỹ sư C/C++ và Điện tử."),
-    ("Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank)", "Techcombank", "Digital Banking, Data Analytics & Cloud", "Enterprise", 4.4, "Hoàn Kiếm", "Hà Nội", "https://techcombank.com", "Ngân hàng đi đầu về chuyển đổi số, dữ liệu lớn và AI tài chính với thu nhập thuộc nhóm cao nhất khối ngân hàng."),
-    ("Công ty Cổ phần MISA", "MISA", "SaaS, ERP, FinTech & AI Accounting", "Large", 4.1, "Cầu Giấy", "Hà Nội", "https://misa.vn", "Doanh nghiệp phần mềm sản phẩm hàng đầu Việt Nam, lộ trình đào tạo thực chiến tốt cho sinh viên mới ra trường."),
-    ("CMC Global / CMC Technology", "CMC", "Cloud, Software Outsourcing & Security", "Large", 4.0, "Cầu Giấy", "Hà Nội", "https://cmcglobal.com.vn", "Tập đoàn công nghệ lớn tại Hà Nội, nhiều vị trí Fresher/Junior Java, .NET, React, QA, BA."),
-    ("NashTech Vietnam", "NashTech", "Software Engineering, Data & Cloud", "MNC", 4.3, "Cầu Giấy", "Hà Nội", "https://nashtechglobal.com", "Công ty công nghệ thuộc tập đoàn Harvey Nash (Anh Quốc), văn hóa làm việc tôn trọng cá nhân, đào tạo Rookie2Engineer uy tín."),
-    ("Sun* Inc. (Sun Asterisk Vietnam)", "Sun*", "Digital Creative Studio & Japan IT", "Large", 4.2, "Nam Từ Liêm", "Hà Nội", "https://sun-asterisk.vn", "Môi trường trẻ trung, mạnh về đào tạo sinh viên Bách Khoa chương trình Việt-Nhật (HEDSPI) và phát triển sản phẩm Web/AI."),
-    ("One Mount Group", "One Mount", "Tech Ecosystem (VinShop, OneHousing, FinTech)", "Large", 4.3, "Hai Bà Trưng (Times City)", "Hà Nội", "https://onemount.com", "Hệ sinh thái công nghệ lớn, vị trí gần ĐHBK Hà Nội, chế độ lương thưởng và thiết bị làm việc hiện đại."),
-    ("Ngân hàng TMCP Quân Đội (MB Bank Digital)", "MB Bank", "Banking IT, App MBBank, Core Banking & BA", "Enterprise", 4.2, "Cầu Giấy", "Hà Nội", "https://mbbank.com.vn", "Sở hữu siêu ứng dụng ngân hàng số hàng chục triệu người dùng, nhu cầu tuyển lớn kỹ sư Backend, Mobile, Data, BA."),
-    ("FPT Smart Cloud (FPT.AI)", "FPT Smart Cloud", "Cloud Computing, Conversational AI & GPU Cloud", "Large", 4.3, "Cầu Giấy", "Hà Nội", "https://fptsmartcloud.com", "Đơn vị mũi nhọn về AI và Cloud của FPT, phù hợp với sinh viên định hướng AI Engineer, Cloud/DevOps."),
-    ("Dolphin Technology Vietnam Center", "Dolphin Tech", "Semiconductor, IC Design & Layout", "MNC", 4.3, "Cầu Giấy", "Hà Nội", "https://dolphin-vc.com", "Công ty thiết kế vi mạch bán dẫn Hoa Kỳ tại Hà Nội, điểm đến hàng đầu cho kỹ sư Điện tử - Viễn thông HUST."),
-    ("FPT Semiconductor & Synopsys Partner Lab", "FPT Semi", "VLSI, FPGA, Physical Design & Verification", "Large", 4.2, "Cầu Giấy", "Hà Nội", "https://fpt.com", "Phát triển chip bán dẫn thương hiệu Việt, ưu tiên kỹ sư Điện - Điện tử và Kỹ thuật máy tính."),
-    ("ABB Automation & Robotics Vietnam", "ABB Vietnam", "Industrial Automation, Robotics & Smart Grid", "MNC", 4.5, "Hoàng Mai / Bắc Ninh", "Hà Nội", "https://global.abb", "Tập đoàn Thụy Điển - Thụy Sĩ dẫn đầu về điện khí hóa và tự động hóa công nghiệp, PLC, SCADA, Robot."),
-    ("Siemens Vietnam", "Siemens", "Factory Automation, Digital Industries & Smart Infra", "MNC", 4.6, "Đống Đa", "Hà Nội", "https://siemens.com.vn", "Tập đoàn công nghệ công nghiệp Đức, chế độ phúc lợi hàng đầu cho kỹ sư Tự động hóa và Điện."),
-    ("Canon Vietnam (Thăng Long / Quế Võ)", "Canon VN", "Mechatronics, Manufacturing Engineering & QA", "MNC", 4.0, "Đông Anh (KCN Bắc Thăng Long)", "Hà Nội", "https://canon.com.vn", "Doanh nghiệp chế tạo lớn của Nhật Bản, có xe đưa đón từ nội thành Hà Nội, tuyển nhiều kỹ sư Cơ điện tử, Tự động hóa."),
-    ("Viettel High Tech (VHT)", "Viettel High Tech", "5G Hardware, Radar, Aerospace & Embedded AI", "Enterprise", 4.5, "Cầu Giấy / Hòa Lạc", "Hà Nội", "https://viettelhightech.vn", "Tổng công ty Công nghệ cao Viettel, nghiên cứu thiết bị 5G, chip, tự động hóa và hệ thống nhúng phức tạp."),
-    ("MoMo (M_Service)", "MoMo", "Super App, FinTech, AI Recommender & Big Data", "Large", 4.3, "Đống Đa", "Hà Nội", "https://momo.vn", "Siêu ứng dụng tài chính, bài toán dữ liệu lớn và gợi ý cá nhân hóa thời gian thực."),
-    ("Base.vn (FPT Base)", "Base.vn", "B2B SaaS Platform & Product Management", "SME", 4.2, "Cầu Giấy", "Hà Nội", "https://base.vn", "Nền tảng quản trị doanh nghiệp SaaS phổ biến tại Việt Nam, phù hợp với Web Developer, Product Manager, BA."),
-    ("KPMG Digital & Tech Consulting Vietnam", "KPMG Vietnam", "ERP Consulting, Data Analytics, IT Audit & BA", "MNC", 4.3, "Nam Từ Liêm", "Hà Nội", "https://kpmg.com/vn", "Tập đoàn tư vấn Big4, lộ trình thăng tiến rõ ràng cho sinh viên ngành Hệ thống thông tin quản lý (MIS) và Kinh tế công nghệ."),
+# 3. Danh mục 25 Doanh nghiệp Tuyển dụng
+COMPANIES: List[Tuple[str, str, str, str, float, str, str]] = [
+    ("Tập đoàn Công nghiệp - Viễn thông Quân đội (Viettel)", "Viettel", "Telecom, AI, CyberSecurity & Aerospace", "Enterprise", 4.5, "https://viettel.com.vn", "Tập đoàn công nghệ - viễn thông hàng đầu Việt Nam."),
+    ("FPT Software", "FPT Software", "Global IT Services & Digital Transformation", "Enterprise", 4.2, "https://fptsoftware.com", "Công ty phần mềm lớn nhất Việt Nam với hệ thống văn phòng tại Cầu Giấy, Hòa Lạc và TP.HCM."),
+    ("VNG Corporation", "VNG", "Internet, Cloud, Gaming, Zalo & AI", "Large", 4.4, "https://vng.com.vn", "Kỳ lân công nghệ Việt Nam với trụ sở tại Hà Nội và VNG Campus tại TP.HCM."),
+    ("Shopee / Sea Group Vietnam", "Shopee VN", "E-Commerce & FinTech", "MNC", 4.3, "https://careers.shopee.vn", "Tập đoàn thương mại điện tử hàng đầu Đông Nam Á."),
+    ("VinBigdata / Vingroup Tech", "VinBigdata", "Generative AI, Smart City & Automotive AI", "Large", 4.2, "https://vinbigdata.com", "Nghiên cứu và phát triển các giải pháp AI, LLM tiếng Việt."),
+    ("Samsung R&D Institute Vietnam (SRV)", "Samsung R&D", "Mobile R&D, Embedded, AI & Network", "MNC", 4.4, "https://samsung.com/vn", "Trung tâm R&D lớn nhất Đông Nam Á của Samsung tại Tây Hồ Tây, Hà Nội."),
+    ("Bosch Global Software Technologies Vietnam", "Bosch VN", "Automotive Embedded, IoT & Enterprise IT", "MNC", 4.5, "https://bosch.com.vn", "Tập đoàn công nghệ Đức với trung tâm phần mềm tại Hà Nội và TP.HCM."),
+    ("LG Electronics Development Vietnam (LGDV)", "LG R&D", "Automotive Infotainment, WebOS & Embedded", "MNC", 4.3, "https://lg.com/vn", "Trung tâm R&D phần mềm ô tô và thiết bị thông minh của LG."),
+    ("Ngân hàng TMCP Kỹ thương Việt Nam (Techcombank)", "Techcombank", "Digital Banking, Data Analytics & Cloud", "Enterprise", 4.4, "https://techcombank.com", "Ngân hàng đi đầu về chuyển đổi số, dữ liệu lớn và AI tài chính."),
+    ("Công ty Cổ phần MISA", "MISA", "SaaS, ERP, FinTech & AI Accounting", "Large", 4.1, "https://misa.vn", "Doanh nghiệp phần mềm sản phẩm SaaS/ERP hàng đầu Việt Nam."),
+    ("CMC Global / CMC Technology", "CMC", "Cloud, Software Outsourcing & Security", "Large", 4.0, "https://cmcglobal.com.vn", "Tập đoàn công nghệ lớn với Creative Space tại Hà Nội và TP.HCM."),
+    ("NashTech Vietnam", "NashTech", "Software Engineering, Data & Cloud", "MNC", 4.3, "https://nashtechglobal.com", "Công ty công nghệ thuộc tập đoàn Harvey Nash (Anh Quốc)."),
+    ("Sun* Inc. (Sun Asterisk Vietnam)", "Sun*", "Digital Creative Studio & Japan IT", "Large", 4.2, "https://sun-asterisk.vn", "Studio phát triển sản phẩm số, mạnh về đào tạo kỹ sư Việt - Nhật."),
+    ("One Mount Group", "One Mount", "Tech Ecosystem & FinTech", "Large", 4.3, "https://onemount.com", "Hệ sinh thái công nghệ lớn tại Times City, gần ĐHBK Hà Nội."),
+    ("Ngân hàng TMCP Quân Đội (MB Bank Digital)", "MB Bank", "Banking IT, Super App & Core Banking", "Enterprise", 4.2, "https://mbbank.com.vn", "Khối Ngân hàng số MB với quy mô giao dịch hàng đầu Việt Nam."),
+    ("FPT Smart Cloud (FPT.AI)", "FPT Smart Cloud", "Cloud Computing, Conversational AI & GPU Cloud", "Large", 4.3, "https://fptsmartcloud.com", "Đơn vị mũi nhọn về AI và Cloud của Tập đoàn FPT."),
+    ("Dolphin Technology Vietnam Center", "Dolphin Tech", "Semiconductor, IC Design & Layout", "MNC", 4.3, "https://dolphin-vc.com", "Trung tâm thiết kế vi mạch bán dẫn Hoa Kỳ tại Hà Nội."),
+    ("FPT Semiconductor", "FPT Semi", "VLSI, FPGA, Physical Design & Verification", "Large", 4.2, "https://fpt.com", "Thiết kế và phát triển chip bán dẫn thương hiệu Việt."),
+    ("ABB Automation & Robotics Vietnam", "ABB Vietnam", "Industrial Automation, Robotics & Smart Grid", "MNC", 4.5, "https://global.abb", "Tập đoàn Thụy Điển - Thụy Sĩ dẫn đầu về tự động hóa và robot."),
+    ("Siemens Vietnam", "Siemens", "Factory Automation & Digital Industries", "MNC", 4.6, "https://siemens.com.vn", "Tập đoàn công nghệ công nghiệp Đức tại Hà Nội và TP.HCM."),
+    ("Canon Vietnam", "Canon VN", "Mechatronics, Manufacturing Engineering & QA", "MNC", 4.0, "https://canon.com.vn", "Doanh nghiệp chế tạo lớn tại KCN Bắc Thăng Long."),
+    ("Viettel High Tech (VHT)", "Viettel High Tech", "5G Hardware, Aerospace & Embedded AI", "Enterprise", 4.5, "https://viettelhightech.vn", "Tổng công ty Công nghệ cao Viettel."),
+    ("MoMo (M_Service)", "MoMo", "Super App, FinTech & AI Recommender", "Large", 4.3, "https://momo.vn", "Siêu ứng dụng tài chính tại TP.HCM và Hà Nội."),
+    ("Base.vn", "Base.vn", "B2B SaaS Platform & Product Management", "SME", 4.2, "https://base.vn", "Nền tảng quản trị doanh nghiệp SaaS phổ biến tại Việt Nam."),
+    ("KPMG Digital & Tech Consulting Vietnam", "KPMG Vietnam", "ERP Consulting, Data Analytics & BA", "MNC", 4.3, "https://kpmg.com/vn", "Khối tư vấn công nghệ và chuyển đổi số thuộc Big4."),
 ]
 
-# 4. Danh mục 6 Tiêu chí Đánh giá chuẩn trong Mô hình DSS (AHP - TOPSIS)
-CRITERIA = [
+# 4. Danh mục 34 Văn phòng Cụ thể tại Hà Nội & TP. Hồ Chí Minh
+OFFICES: List[Tuple[str, str, str, str, str, float, float]] = [
+    # Hà Nội
+    ("OFF_FPT_CG", "FPT Software", "HN_CAU_GIAY", "FPT Tower Cầu Giấy", "Số 10 Phạm Văn Bạch", FPT_TOWER_LAT, FPT_TOWER_LNG),
+    ("OFF_FPT_HL", "FPT Software", "HN_HOA_LAC", "FPT F-Ville Hòa Lạc", "Km29 Đại lộ Thăng Long, Khu CNC Hòa Lạc", 21.0028, 105.5268),
+    ("OFF_FPTSMART_CG", "FPT Smart Cloud", "HN_CAU_GIAY", "FPT Smart Cloud Tower", "Số 10 Phạm Văn Bạch", 21.0282, 105.7885),
+    ("OFF_FPTSEMI_CG", "FPT Semi", "HN_CAU_GIAY", "FPT Semiconductor Lab", "Số 10 Phạm Văn Bạch", 21.0282, 105.7885),
+    ("OFF_VIETTEL_CG", "Viettel", "HN_CAU_GIAY", "Trụ sở Tập đoàn Viettel", "Lô D26 Khu ĐTM Cầu Giấy, đường Tôn Thất Thuyết", 21.0258, 105.7852),
+    ("OFF_VHT_CG", "Viettel High Tech", "HN_CAU_GIAY", "Tòa nhà Viettel High Tech", "Số 380 Lạc Long Quân / Khu CNC Cầu Giấy", 21.0265, 105.7860),
+    ("OFF_VHT_HL", "Viettel High Tech", "HN_HOA_LAC", "Trung tâm R&D Viettel Hòa Lạc", "Khu Công nghệ cao Hòa Lạc", 21.0045, 105.5315),
+    ("OFF_VNG_HN", "VNG", "HN_DONG_DA", "VNG Hà Nội Peakview", "Tòa nhà Peakview Tower, số 36 Hoàng Cầu", 21.0168, 105.8225),
+    ("OFF_SHOPEE_HN", "Shopee VN", "HN_NGOC_HA", "Shopee Capital Place", "Số 29 Liễu Giai", 21.0318, 105.8135),
+    ("OFF_VINBIGDATA_HN", "VinBigdata", "HN_PHUC_LOI", "Văn phòng VinBigdata Symphony", "Tòa nhà Symphony, đường Chu Huy Mân, Vinhomes Riverside", 21.0435, 105.9215),
+    ("OFF_SAMSUNG_HN", "Samsung R&D", "HN_XUAN_DINH", "Trung tâm R&D Samsung (SRV)", "Số 1 Phạm Văn Đồng / Khu ĐTM Tây Hồ Tây", 21.0615, 105.7928),
+    ("OFF_BOSCH_HN", "Bosch VN", "HN_TU_LIEM", "Bosch Hà Nội Handico", "Tòa nhà Handico, đường Phạm Hùng", 21.0162, 105.7818),
+    ("OFF_LG_HN", "LG R&D", "HN_TU_LIEM", "LG R&D Keangnam", "Tầng 32 Keangnam Landmark 72, đường Phạm Hùng", 21.0168, 105.7838),
+    ("OFF_TCB_HN", "Techcombank", "HN_CUA_NAM", "Hội sở Techcombank Quang Trung", "Số 6 Quang Trung", 21.0235, 105.8492),
+    ("OFF_MISA_HN", "MISA", "HN_XUAN_DINH", "Tòa nhà MISA Ngoại Giao Đoàn", "Lô N03-T1 Khu Ngoại Giao Đoàn", 21.0652, 105.7955),
+    ("OFF_CMC_HN", "CMC", "HN_CAU_GIAY", "CMC Tower Duy Tân", "Số 11 Duy Tân", 21.0312, 105.7828),
+    ("OFF_NASHTECH_HN", "NashTech", "HN_CAU_GIAY", "NashTech HITC", "Tòa nhà HITC, số 239 Xuân Thủy", 21.0368, 105.7845),
+    ("OFF_SUN_HN", "Sun*", "HN_TU_LIEM", "Sun* Studio Keangnam", "Tầng 13 Keangnam Landmark 72, đường Phạm Hùng", 21.0168, 105.7838),
+    ("OFF_ONEMOUNT_HN", "One Mount", "HN_VINH_TUY", "One Mount Times City", "Tòa T26 Times City, số 458 Minh Khai", 20.9955, 105.8678),
+    ("OFF_MB_HN", "MB Bank", "HN_YEN_HOA", "MB Grand Tower", "Số 18 Lê Văn Lương", 21.0082, 105.8035),
+    ("OFF_DOLPHIN_HN", "Dolphin Tech", "HN_CAU_GIAY", "Dolphin Center PVI", "Tòa nhà PVI, số 1 Phạm Văn Bạch", 21.0252, 105.7892),
+    ("OFF_ABB_HN", "ABB Vietnam", "HN_HOANG_LIET", "Trung tâm Kỹ thuật ABB", "Km9 Quốc lộ 1A, đường Giải Phóng", 20.9632, 105.8415),
+    ("OFF_SIEMENS_HN", "Siemens", "HN_O_CHO_DUA", "Siemens Hà Nội Horison", "Tòa nhà Horison, số 40 Cát Linh", 21.0285, 105.8295),
+    ("OFF_CANON_HN", "Canon VN", "HN_THIEN_LOC", "Nhà máy Canon Bắc Thăng Long", "Lô A1 Khu công nghiệp Bắc Thăng Long", 21.1248, 105.7768),
+    ("OFF_MOMO_HN", "MoMo", "HN_CUA_NAM", "Văn phòng MoMo Hà Nội", "Số 83B Lý Thường Kiệt", 21.0248, 105.8435),
+    ("OFF_BASE_HN", "Base.vn", "HN_NGHIA_DO", "Văn phòng Base.vn", "Số 106 Hoàng Quốc Việt", 21.0462, 105.7945),
+    ("OFF_KPMG_HN", "KPMG Vietnam", "HN_TU_LIEM", "KPMG Keangnam", "Tầng 46 Keangnam Landmark 72, đường Phạm Hùng", 21.0168, 105.7838),
+
+    # TP. Hồ Chí Minh
+    ("OFF_FPT_HCM", "FPT Software", "HCM_TANG_NHON_PHU", "FPT F-Town Sài Gòn", "Lô T2 Đường D1, Khu Công nghệ cao SHTP", 10.8452, 106.7948),
+    ("OFF_VNG_HCM", "VNG", "HCM_TAN_THUAN", "VNG Campus Tân Thuận", "Lô Z06 Đường số 13, Khu chế xuất Tân Thuận", 10.7548, 106.7368),
+    ("OFF_SHOPEE_HCM", "Shopee VN", "HCM_BEN_THANH", "Shopee Saigon Centre", "Tháp 2 Saigon Centre, số 67 Lê Lợi", 10.7732, 106.7005),
+    ("OFF_BOSCH_HCM", "Bosch VN", "HCM_TAN_BINH", "Bosch R&D Center E.Town", "Tòa nhà E.Town 2, số 364 Cộng Hòa", 10.8018, 106.6418),
+    ("OFF_TCB_HCM", "Techcombank", "HCM_SAI_GON", "Techcombank Lim Tower", "Số 9-11 Tôn Đức Thắng", 10.7822, 106.7052),
+    ("OFF_CMC_HCM", "CMC", "HCM_TAN_THUAN", "CMC Creative Space TP.HCM", "Đường số 19, Khu chế xuất Tân Thuận", 10.7535, 106.7385),
+    ("OFF_NASHTECH_HCM", "NashTech", "HCM_TAN_BINH", "NashTech E.Town Cộng Hòa", "Tòa nhà E.Town 1, số 364 Cộng Hòa", 10.8015, 106.6422),
+    ("OFF_MOMO_HCM", "MoMo", "HCM_TAN_MY", "Trụ sở MoMo Phú Mỹ Hưng", "Tòa nhà Phú Mỹ Hưng, số 8 Hoàng Văn Thái", 10.7292, 106.7218),
+    ("OFF_SIEMENS_HCM", "Siemens", "HCM_SAI_GON", "Siemens Deutsches Haus", "Số 33 Lê Duẩn", 10.7825, 106.7008),
+]
+
+# 5. Danh mục 4 Tiêu chí Quyết định Chuẩn (Mặc định AHP: 40% - 30% - 20% - 10%)
+CRITERIA: List[Tuple[str, int, str, str, str, str, float, str, str]] = [
     (
         "C1",
-        "Độ khớp Kỹ năng Chuyên môn & Công nghệ",
-        "Độ khớp Kỹ năng",
+        1,
+        "Độ đáp ứng Kỹ năng yêu cầu",
+        "Kỹ năng",
         "BENEFIT",
         "Điểm (0-100)",
-        0.28,
-        "Mức độ đáp ứng bộ kỹ năng bắt buộc và kỹ năng ưu tiên của công việc dựa trên mức độ thành thạo (1-5) của sinh viên.",
-        "Tính theo tổng trọng số mức đáp ứng kỹ năng có xét hệ số phạt nếu thiếu kỹ năng bắt buộc."
+        0.40,
+        "Tỷ lệ phần trăm tổng trọng số kỹ năng yêu cầu của tin tuyển dụng mà sinh viên đã tích chọn Có (bắt buộc = 2, ưu tiên = 1).",
+        "C1 = 100 * (Tổng trọng số kỹ năng yêu cầu đã tích) / (Tổng trọng số kỹ năng yêu cầu); tin không yêu cầu kỹ năng nhận 100."
     ),
     (
         "C2",
-        "Mức Thu nhập Kỳ vọng & Đãi ngộ Tài chính",
-        "Mức Lương",
+        2,
+        "Mức Lương Trung bình của Vị trí",
+        "Lương",
         "BENEFIT",
-        "Triệu VNĐ/tháng",
-        0.22,
-        "Mức lương khởi điểm ước tính cho sinh viên dựa trên dải lương công việc và năng lực thực tế của ứng viên.",
-        "Nội suy trong khoảng [salary_min, salary_max] theo năng lực ứng viên."
+        "Triệu đồng/tháng",
+        0.30,
+        "Trung bình cộng giữa mức lương thấp nhất và mức lương cao nhất của tin tuyển dụng.",
+        "C2 = (salary_min + salary_max) / 2"
     ),
     (
         "C3",
-        "Độ phù hợp Học vấn, Chuyên ngành & Ngoại ngữ",
-        "Độ hợp Hồ sơ",
-        "BENEFIT",
-        "Điểm (0-10)",
-        0.16,
-        "Mức độ tương thích giữa ngành đào tạo, điểm GPA, trình độ ngoại ngữ và số tháng kinh nghiệm thực tập của sinh viên với yêu cầu tuyển dụng.",
-        "Tổng hợp từ độ khớp ngành học (40%), GPA (25%), Ngoại ngữ (20%) và Kinh nghiệm (15%)."
+        3,
+        "Khoảng cách Di chuyển Một chiều",
+        "Khoảng cách",
+        "COST",
+        "km",
+        0.20,
+        "Tiêu chí CHI PHÍ (càng nhỏ càng tốt): khoảng cách ước tính 1 chiều (Haversine * 1.25) cho Onsite/Hybrid; bằng 0 km đối với việc Remote.",
+        "C3 = d_km (Onsite/Hybrid) hoặc 0 (Remote)"
     ),
     (
         "C4",
-        "Cơ hội Đào tạo, Mentorship & Thăng tiến",
-        "Đào tạo & Phát triển",
+        4,
+        "Độ phù hợp Hồ sơ (Ngành, KN, Ngoại ngữ, GPA)",
+        "Hồ sơ",
         "BENEFIT",
-        "Điểm (1-10)",
-        0.15,
-        "Chất lượng chương trình đào tạo Fresher/Junior, người hướng dẫn (Mentor), lộ trình xét tăng lương và phát triển sự nghiệp dài hạn.",
-        "Trích xuất từ chỉ số đào tạo của vị trí và uy tín phát triển nhân tài của doanh nghiệp."
-    ),
-    (
-        "C5",
-        "Phúc lợi, Văn hóa & Uy tín Doanh nghiệp",
-        "Phúc lợi & Văn hóa",
-        "BENEFIT",
-        "Điểm (1-10)",
+        "Điểm (0-10)",
         0.10,
-        "Chế độ bảo hiểm, thưởng dự án, môi trường làm việc, đánh giá của nhân viên và thương hiệu nhà tuyển dụng trên thị trường.",
-        "Kết hợp điểm phúc lợi vị trí (70%) và điểm đánh giá doanh nghiệp quy đổi (30%)."
-    ),
-    (
-        "C6",
-        "Chi phí Khoảng cách Di chuyển & Áp lực OT",
-        "Khoảng cách & Áp lực",
-        "COST",
-        "Điểm chi phí (1-10)",
-        0.09,
-        "Tiêu chí CHI PHÍ (càng thấp càng tốt): phản ánh thời gian/khoảng cách đi lại hàng ngày kết hợp với mức độ áp lực làm thêm giờ (Overtime).",
-        "Kết hợp khoảng cách địa lý có xét hình thức Remote/Hybrid (50%) và chỉ số áp lực OT (50%)."
+        "Tổng hợp theo công thức: 0.20*Ngoại ngữ + 0.25*Kinh nghiệm + 0.15*GPA + 0.40*Ngành trên thang điểm 10.",
+        "C4 = 0.20*NN + 0.25*KN + 0.15*GPA + 0.40*Ngành (CNTT HUST=10, TĐH=8, Trái ngành=4 cho việc CNTT; đảo 10/8 cho việc TĐH)"
     ),
 ]
 
 
-def build_jobs_catalog():
+def build_jobs_catalog() -> List[Dict[str, Any]]:
     """
-    Sinh danh sách 108 việc làm phong phú, thực tế cho cả 8 ngành tại HUST.
-    Mỗi công việc có bộ kỹ năng bắt buộc + ưu tiên riêng biệt, mức lương, GPA, ngoại ngữ, khoảng cách và các chỉ số C4, C5, C6.
+    Sinh bộ dữ liệu việc làm phong phú (~145 việc làm) phủ cả Hà Nội & TP.HCM,
+    đầy đủ 3 nhóm lĩnh vực ('IT', 'AUTOMATION', 'OTHER') và 3 hình thức ('Onsite', 'Hybrid', 'Remote').
     """
-    # Định nghĩa các mẫu việc làm thực tế theo từng nhóm ngành
-    job_templates = [
-        # --- Nhóm IT1 / IT2: Backend, Frontend, Fullstack, Mobile, Cloud/DevOps, Security, QA ---
+    templates = [
+        # --- Nhóm việc CNTT (job_field = 'IT') tại Hà Nội & TP.HCM ---
         {
-            "title": "Fresher Backend Engineer (Java Spring Boot)",
-            "major_code": "IT2",
+            "title": "Fresher Software Engineer (Python / Backend & AI)",
+            "job_field": "IT",
+            "target_major": "IT1",
             "level": "Fresher",
-            "companies": ["Viettel", "Techcombank", "MB Bank", "FPT Software", "CMC", "MISA"],
-            "salary_range": (11.0, 18.0),
+            "offices": ["OFF_FPT_CG", "OFF_FPTSMART_CG", "OFF_VNG_HN", "OFF_VINBIGDATA_HN", "OFF_FPT_HCM", "OFF_VNG_HCM"],
+            "salary_range": (12.0, 19.0),
             "min_gpa": 2.7,
             "min_eng": 3,
-            "min_exp": 3,
-            "work_modes": ["Onsite", "Hybrid"],
-            "training": (7.8, 9.2),
-            "welfare": (7.5, 9.0),
-            "pressure": (5.5, 7.8),
+            "min_exp": 2,
+            "work_modes": ["Hybrid", "Onsite", "Remote", "Hybrid", "Remote", "Hybrid"],
             "skills": [
-                ("Java", 3, 3.0, 1),
-                ("Spring Boot", 3, 2.8, 1),
-                ("SQL & Cơ sở dữ liệu", 3, 2.5, 1),
-                ("Lập trình Hướng đối tượng (OOP)", 4, 2.0, 1),
-                ("RESTful API / GraphQL", 3, 2.0, 0),
-                ("Git / GitHub / GitLab CI", 3, 1.5, 0),
-                ("Docker & Containerization", 2, 1.5, 0),
+                ("Python", 2.0, 1),
+                ("SQL & Cơ sở dữ liệu", 2.0, 1),
+                ("FastAPI / Django", 1.0, 0),
+                ("Docker & Containerization", 1.0, 0),
+                ("Git / GitHub / GitLab CI", 2.0, 1),
+                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 1.0, 0),
             ],
-            "desc": "Tham gia phát triển các phân hệ Core Backend, Microservices phục vụ hàng triệu người dùng với kiến trúc Java Spring Boot."
+            "desc": "Phát triển dịch vụ Backend Python (FastAPI/Django) và tích hợp mô hình AI/Data cho sản phẩm số quy mô lớn.",
         },
         {
-            "title": "Junior Software Engineer (Golang / Distributed Systems)",
-            "major_code": "IT1",
+            "title": "Fresher AI / Machine Learning Engineer (NLP & GenAI)",
+            "job_field": "IT",
+            "target_major": "IT-E10",
+            "level": "Fresher",
+            "offices": ["OFF_FPTSMART_CG", "OFF_VNG_HN", "OFF_VINBIGDATA_HN", "OFF_VIETTEL_CG", "OFF_MOMO_HCM", "OFF_VNG_HCM"],
+            "salary_range": (15.0, 25.0),
+            "min_gpa": 3.0,
+            "min_eng": 4,
+            "min_exp": 3,
+            "work_modes": ["Hybrid", "Hybrid", "Onsite", "Onsite", "Remote", "Hybrid"],
+            "skills": [
+                ("Python", 2.0, 1),
+                ("Machine Learning (Scikit-learn/XGBoost)", 2.0, 1),
+                ("Deep Learning (PyTorch / TensorFlow)", 2.0, 1),
+                ("Xử lý Ngôn ngữ Tự nhiên (NLP / LLM / RAG)", 1.0, 0),
+                ("Phân tích Dữ liệu (Pandas / NumPy)", 1.0, 0),
+                ("MLOps (MLflow / Docker for AI)", 1.0, 0),
+            ],
+            "desc": "Nghiên cứu và triển khai các mô hình Ngôn ngữ lớn (LLM), hệ thống RAG và trợ lý ảo thông minh.",
+        },
+        {
+            "title": "Fresher Backend Engineer (Java Spring Boot)",
+            "job_field": "IT",
+            "target_major": "IT2",
+            "level": "Fresher",
+            "offices": ["OFF_VIETTEL_CG", "OFF_TCB_HN", "OFF_MB_HN", "OFF_FPT_CG", "OFF_CMC_HN", "OFF_TCB_HCM", "OFF_CMC_HCM"],
+            "salary_range": (12.0, 19.0),
+            "min_gpa": 2.7,
+            "min_eng": 3,
+            "min_exp": 2,
+            "work_modes": ["Onsite", "Hybrid", "Onsite", "Hybrid", "Remote", "Hybrid", "Remote"],
+            "skills": [
+                ("Java", 2.0, 1),
+                ("Spring Boot", 2.0, 1),
+                ("SQL & Cơ sở dữ liệu", 2.0, 1),
+                ("Lập trình Hướng đối tượng (OOP)", 2.0, 1),
+                ("RESTful API / GraphQL", 1.0, 0),
+                ("Docker & Containerization", 1.0, 0),
+            ],
+            "desc": "Xây dựng hệ thống Core Banking & Microservices hiệu năng cao bằng Java Spring Boot.",
+        },
+        {
+            "title": "Junior Distributed Systems Engineer (Golang)",
+            "job_field": "IT",
+            "target_major": "IT1",
             "level": "Junior",
-            "companies": ["VNG", "Shopee VN", "One Mount", "MoMo"],
-            "salary_range": (16.0, 26.0),
+            "offices": ["OFF_SHOPEE_HN", "OFF_ONEMOUNT_HN", "OFF_MOMO_HN", "OFF_SHOPEE_HCM", "OFF_VNG_HCM"],
+            "salary_range": (17.0, 27.0),
             "min_gpa": 3.0,
             "min_eng": 4,
             "min_exp": 6,
-            "work_modes": ["Hybrid", "Onsite"],
-            "training": (8.5, 9.5),
-            "welfare": (8.5, 9.5),
-            "pressure": (6.5, 8.2),
+            "work_modes": ["Hybrid", "Hybrid", "Remote", "Hybrid", "Remote"],
             "skills": [
-                ("Golang", 3, 3.0, 1),
-                ("Cấu trúc dữ liệu & Giải thuật", 4, 3.0, 1),
-                ("SQL & Cơ sở dữ liệu", 3, 2.5, 1),
-                ("Redis / Elasticsearch / Message Queue", 3, 2.2, 0),
-                ("Docker & Containerization", 3, 2.0, 0),
-                ("Microservices Architecture", 3, 2.0, 0),
-                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 4, 1.8, 0),
+                ("Golang", 2.0, 1),
+                ("Cấu trúc dữ liệu & Giải thuật", 2.0, 1),
+                ("SQL & Cơ sở dữ liệu", 2.0, 1),
+                ("Redis / Elasticsearch / Message Queue", 1.0, 0),
+                ("Microservices Architecture", 1.0, 0),
+                ("Docker & Containerization", 1.0, 0),
             ],
-            "desc": "Xây dựng các hệ thống chịu tải cao (High Concurrency), tối ưu độ trễ API cho nền tảng thanh toán và thương mại điện tử."
+            "desc": "Phát triển các phân hệ chịu tải hàng chục nghìn request/giây cho thương mại điện tử và ví điện tử.",
         },
         {
             "title": "Fresher Frontend / Fullstack Developer (React & TypeScript)",
-            "major_code": "IT2",
+            "job_field": "IT",
+            "target_major": "IT2",
             "level": "Fresher",
-            "companies": ["Sun*", "Base.vn", "NashTech", "FPT Software", "MISA", "One Mount"],
-            "salary_range": (10.0, 17.0),
+            "offices": ["OFF_BASE_HN", "OFF_SUN_HN", "OFF_MISA_HN", "OFF_NASHTECH_HN", "OFF_FPT_HL", "OFF_NASHTECH_HCM"],
+            "salary_range": (10.5, 17.5),
             "min_gpa": 2.5,
-            "min_eng": 3,
-            "min_exp": 3,
-            "work_modes": ["Hybrid", "Onsite", "Remote"],
-            "training": (7.5, 9.0),
-            "welfare": (7.5, 8.8),
-            "pressure": (4.5, 6.8),
-            "skills": [
-                ("JavaScript / TypeScript", 3, 3.0, 1),
-                ("React.js / Next.js", 3, 3.0, 1),
-                ("HTML5 / CSS3 / Tailwind", 4, 2.2, 1),
-                ("Node.js / Express / NestJS", 2, 2.0, 0),
-                ("RESTful API / GraphQL", 3, 1.8, 0),
-                ("Git / GitHub / GitLab CI", 3, 1.5, 0),
-            ],
-            "desc": "Phát triển giao diện Web App hiện đại với React/Next.js, tối ưu hóa trải nghiệm người dùng và tích hợp API thời gian thực."
-        },
-        {
-            "title": "Python Backend & Cloud Developer (FastAPI / Django)",
-            "major_code": "IT2",
-            "level": "Fresher",
-            "companies": ["FPT Smart Cloud", "VinBigdata", "NashTech", "Sun*"],
-            "salary_range": (11.0, 18.5),
-            "min_gpa": 2.6,
-            "min_eng": 3,
-            "min_exp": 3,
-            "work_modes": ["Hybrid", "Onsite"],
-            "training": (8.0, 9.0),
-            "welfare": (7.8, 8.8),
-            "pressure": (5.0, 7.0),
-            "skills": [
-                ("Python", 4, 3.0, 1),
-                ("FastAPI / Django", 3, 2.8, 1),
-                ("SQL & Cơ sở dữ liệu", 3, 2.5, 1),
-                ("Docker & Containerization", 3, 2.0, 0),
-                ("AWS / Google Cloud / Azure", 2, 1.8, 0),
-                ("Linux / Shell Scripting", 3, 1.5, 0),
-            ],
-            "desc": "Xây dựng các dịch vụ Backend API hiệu năng cao trên nền tảng Python FastAPI/Django và triển khai trên hạ tầng Cloud."
-        },
-        {
-            "title": "Fresher Mobile App Developer (Flutter / Kotlin / Swift)",
-            "major_code": "IT2",
-            "level": "Fresher",
-            "companies": ["Samsung R&D", "MB Bank", "MoMo", "VNG", "FPT Software"],
-            "salary_range": (11.0, 18.0),
-            "min_gpa": 2.6,
             "min_eng": 3,
             "min_exp": 2,
-            "work_modes": ["Onsite", "Hybrid"],
-            "training": (8.0, 9.2),
-            "welfare": (7.8, 9.0),
-            "pressure": (5.2, 7.2),
+            "work_modes": ["Hybrid", "Hybrid", "Onsite", "Remote", "Remote", "Remote"],
             "skills": [
-                ("Flutter / React Native", 3, 2.8, 1),
-                ("Android (Kotlin) / iOS (Swift)", 3, 2.6, 0),
-                ("Lập trình Hướng đối tượng (OOP)", 3, 2.5, 1),
-                ("RESTful API / GraphQL", 3, 2.0, 1),
-                ("Git / GitHub / GitLab CI", 3, 1.5, 0),
+                ("JavaScript / TypeScript", 2.0, 1),
+                ("React.js / Next.js", 2.0, 1),
+                ("HTML5 / CSS3 / Tailwind", 2.0, 1),
+                ("Node.js / Express / NestJS", 1.0, 0),
+                ("RESTful API / GraphQL", 1.0, 0),
+                ("Git / GitHub / GitLab CI", 1.0, 0),
             ],
-            "desc": "Phát triển ứng dụng di động thông minh với giao diện mượt mà, bảo mật cao trên Android/iOS."
+            "desc": "Xây dựng giao diện Web App hiện đại với React/Next.js, tối ưu hiệu năng và trải nghiệm người dùng.",
         },
         {
-            "title": "Fresher DevOps / Cloud Infrastructure Engineer",
-            "major_code": "IT1",
+            "title": "Fresher Data Scientist / Data Engineer",
+            "job_field": "IT",
+            "target_major": "IT-E10",
             "level": "Fresher",
-            "companies": ["Viettel", "FPT Smart Cloud", "VNG", "CMC", "Techcombank"],
-            "salary_range": (12.0, 20.0),
-            "min_gpa": 2.7,
-            "min_eng": 4,
-            "min_exp": 3,
-            "work_modes": ["Hybrid", "Onsite"],
-            "training": (8.0, 9.1),
-            "welfare": (8.0, 9.2),
-            "pressure": (6.0, 7.8),
-            "skills": [
-                ("Linux / Shell Scripting", 4, 3.0, 1),
-                ("Docker & Containerization", 3, 2.8, 1),
-                ("CI/CD Pipelines (Jenkins / GitHub Actions)", 3, 2.5, 1),
-                ("Kubernetes (K8s)", 2, 2.2, 0),
-                ("AWS / Google Cloud / Azure", 3, 2.2, 0),
-                ("Python", 3, 1.8, 0),
-            ],
-            "desc": "Vận hành hạ tầng Cloud, xây dựng đường ống CI/CD tự động hóa, giám sát Kubernetes cluster và tối ưu độ sẵn sàng hệ thống."
-        },
-        {
-            "title": "Fresher Cybersecurity & Application Security Engineer",
-            "major_code": "IT1",
-            "level": "Fresher",
-            "companies": ["Viettel", "Techcombank", "MB Bank", "CMC"],
-            "salary_range": (13.0, 21.0),
-            "min_gpa": 2.8,
-            "min_eng": 4,
-            "min_exp": 3,
-            "work_modes": ["Onsite"],
-            "training": (8.4, 9.3),
-            "welfare": (8.2, 9.0),
-            "pressure": (6.0, 7.8),
-            "skills": [
-                ("An toàn thông tin (Cybersecurity / Pentest)", 3, 3.0, 1),
-                ("Linux / Shell Scripting", 3, 2.5, 1),
-                ("Python", 3, 2.2, 1),
-                ("Cấu trúc dữ liệu & Giải thuật", 3, 2.0, 0),
-                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 4, 2.0, 0),
-            ],
-            "desc": "Đánh giá lỗ hổng bảo mật ứng dụng (Pentest), giám sát an ninh mạng SOC và bảo vệ hạ tầng số trọng yếu."
-        },
-        {
-            "title": "Fresher Automation QA / Software Testing Engineer",
-            "major_code": "IT2",
-            "level": "Fresher",
-            "companies": ["NashTech", "FPT Software", "Bosch VN", "MISA", "CMC"],
-            "salary_range": (8.5, 14.0),
-            "min_gpa": 2.5,
-            "min_eng": 3,
-            "min_exp": 0,
-            "work_modes": ["Hybrid", "Onsite"],
-            "training": (8.2, 9.0),
-            "welfare": (7.5, 8.8),
-            "pressure": (4.0, 5.8),
-            "skills": [
-                ("Automated Testing / Selenium", 3, 3.0, 1),
-                ("SQL & Cơ sở dữ liệu", 3, 2.5, 1),
-                ("Python", 2, 2.0, 0),
-                ("Java", 2, 2.0, 0),
-                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 3, 2.0, 1),
-                ("Giải quyết vấn đề & Tư duy phản biện", 4, 1.8, 0),
-            ],
-            "desc": "Thiết kế kịch bản kiểm thử (Test Cases) và phát triển framework kiểm thử tự động cho ứng dụng Web/Mobile."
-        },
-        {
-            "title": "Kỹ sư Cầu nối Nhật Bản Tập sự (Fresher BrSE / Japan IT)",
-            "major_code": "IT2",
-            "level": "Fresher",
-            "companies": ["FPT Software", "Sun*", "CMC"],
-            "salary_range": (14.0, 23.0),
-            "min_gpa": 2.6,
-            "min_eng": 3,
-            "min_exp": 3,
-            "work_modes": ["Onsite", "Hybrid"],
-            "training": (8.5, 9.3),
-            "welfare": (8.0, 8.9),
-            "pressure": (6.2, 7.8),
-            "skills": [
-                ("Tiếng Nhật (JLPT N3 / N2)", 4, 3.0, 1),
-                ("SQL & Cơ sở dữ liệu", 3, 2.2, 1),
-                ("Lập trình Hướng đối tượng (OOP)", 3, 2.2, 1),
-                ("Phân tích Nghiệp vụ (Business Analysis / UML / BPMN)", 3, 2.0, 0),
-                ("Làm việc nhóm & Giao tiếp Kỹ thuật", 4, 2.0, 0),
-            ],
-            "desc": "Làm cầu nối kỹ thuật giữa đội ngũ phát triển tại Việt Nam và khách hàng Nhật Bản, phân tích yêu cầu và quản lý chất lượng dự án."
-        },
-
-        # --- Nhóm DS1 / IT1: AI Engineer, Data Scientist, Data Engineer, BI Analyst ---
-        {
-            "title": "Fresher AI / Machine Learning Engineer (NLP & GenAI)",
-            "major_code": "DS1",
-            "level": "Fresher",
-            "companies": ["VinBigdata", "FPT Smart Cloud", "Viettel", "VNG", "MoMo"],
-            "salary_range": (14.0, 25.0),
-            "min_gpa": 3.1,
-            "min_eng": 4,
-            "min_exp": 3,
-            "work_modes": ["Hybrid", "Onsite"],
-            "training": (8.8, 9.6),
-            "welfare": (8.2, 9.4),
-            "pressure": (6.0, 7.8),
-            "skills": [
-                ("Python", 4, 3.0, 1),
-                ("Deep Learning (PyTorch / TensorFlow)", 3, 3.0, 1),
-                ("Xử lý Ngôn ngữ Tự nhiên (NLP / LLM / RAG)", 3, 2.8, 1),
-                ("Machine Learning (Scikit-learn/XGBoost)", 4, 2.5, 1),
-                ("MLOps (MLflow / Docker for AI)", 2, 1.8, 0),
-                ("Tiếng Anh Thương mại & Thuyết trình (IELTS 6.5+)", 4, 1.8, 0),
-            ],
-            "desc": "Nghiên cứu và triển khai các mô hình Ngôn ngữ lớn (LLM), hệ thống RAG, Chatbot thông minh và trợ lý ảo tiếng Việt."
-        },
-        {
-            "title": "Computer Vision & Edge AI Engineer",
-            "major_code": "DS1",
-            "level": "Fresher",
-            "companies": ["Viettel High Tech", "VinBigdata", "Samsung R&D", "FPT Software"],
+            "offices": ["OFF_TCB_HN", "OFF_ONEMOUNT_HN", "OFF_VIETTEL_CG", "OFF_FPT_CG", "OFF_SHOPEE_HCM", "OFF_MOMO_HCM"],
             "salary_range": (13.5, 22.0),
-            "min_gpa": 3.0,
-            "min_eng": 4,
-            "min_exp": 3,
-            "work_modes": ["Onsite", "Hybrid"],
-            "training": (8.5, 9.4),
-            "welfare": (8.0, 9.1),
-            "pressure": (5.8, 7.5),
-            "skills": [
-                ("Python", 4, 3.0, 1),
-                ("Thị giác Máy tính (Computer Vision / OpenCV)", 4, 3.0, 1),
-                ("Deep Learning (PyTorch / TensorFlow)", 3, 2.8, 1),
-                ("C / C++", 3, 2.2, 0),
-                ("Xác suất Thống kê & Tối ưu hóa", 3, 2.0, 0),
-            ],
-            "desc": "Phát triển thuật toán nhận diện khuôn mặt, OCR, nhận diện vật thể thời gian thực trên camera thông minh và thiết bị biên."
-        },
-        {
-            "title": "Junior Data Scientist (Risk Modeling & Recommendation)",
-            "major_code": "DS1",
-            "level": "Junior",
-            "companies": ["Techcombank", "Shopee VN", "MoMo", "One Mount", "MB Bank"],
-            "salary_range": (15.0, 25.0),
-            "min_gpa": 3.1,
-            "min_eng": 4,
-            "min_exp": 4,
-            "work_modes": ["Hybrid", "Onsite"],
-            "training": (8.6, 9.5),
-            "welfare": (8.5, 9.5),
-            "pressure": (5.8, 7.5),
-            "skills": [
-                ("Python", 4, 3.0, 1),
-                ("Machine Learning (Scikit-learn/XGBoost)", 4, 3.0, 1),
-                ("SQL & Cơ sở dữ liệu", 4, 2.8, 1),
-                ("Phân tích Dữ liệu (Pandas / NumPy)", 4, 2.5, 1),
-                ("Xác suất Thống kê & Tối ưu hóa", 4, 2.5, 1),
-                ("Phân tích Tài chính & Rủi ro (FinTech / Credit Scoring)", 2, 1.8, 0),
-            ],
-            "desc": "Xây dựng mô hình chấm điểm tín dụng (Credit Scoring), dự báo rời bỏ (Churn Prediction) và hệ thống gợi ý sản phẩm."
-        },
-        {
-            "title": "Fresher Data Engineer (Big Data & ETL Pipeline)",
-            "major_code": "DS1",
-            "level": "Fresher",
-            "companies": ["Viettel", "Techcombank", "One Mount", "NashTech", "VNG"],
-            "salary_range": (13.0, 21.0),
-            "min_gpa": 2.8,
-            "min_eng": 3,
-            "min_exp": 3,
-            "work_modes": ["Hybrid", "Onsite"],
-            "training": (8.2, 9.2),
-            "welfare": (8.0, 9.2),
-            "pressure": (5.5, 7.2),
-            "skills": [
-                ("Python", 4, 3.0, 1),
-                ("SQL & Cơ sở dữ liệu", 4, 3.0, 1),
-                ("Apache Spark / Kafka / Airflow", 3, 2.8, 1),
-                ("Data Warehouse (Snowflake / BigQuery)", 3, 2.4, 0),
-                ("Docker & Containerization", 2, 1.8, 0),
-                ("Linux / Shell Scripting", 3, 1.8, 0),
-            ],
-            "desc": "Thiết kế và vận hành đường ống dữ liệu lớn (ETL/ELT), xây dựng Data Lakehouse phục vụ phân tích BI và Machine Learning."
-        },
-        {
-            "title": "Fresher Data Analyst / Business Intelligence (BI)",
-            "major_code": "DS1",
-            "level": "Fresher",
-            "companies": ["Shopee VN", "MoMo", "MISA", "KPMG Vietnam", "Base.vn", "MB Bank"],
-            "salary_range": (10.0, 16.5),
-            "min_gpa": 2.7,
-            "min_eng": 3,
-            "min_exp": 2,
-            "work_modes": ["Hybrid", "Onsite"],
-            "training": (8.0, 9.0),
-            "welfare": (7.8, 9.0),
-            "pressure": (4.8, 6.5),
-            "skills": [
-                ("SQL & Cơ sở dữ liệu", 4, 3.0, 1),
-                ("Power BI / Tableau", 4, 2.8, 1),
-                ("Phân tích Dữ liệu (Pandas / NumPy)", 3, 2.5, 1),
-                ("Excel Nâng cao & VBA", 4, 2.0, 0),
-                ("Thuyết trình & Viết báo cáo chuyên nghiệp", 4, 2.0, 0),
-                ("Giải quyết vấn đề & Tư duy phản biện", 4, 2.0, 0),
-            ],
-            "desc": "Phân tích chỉ số vận hành kinh doanh, xây dựng hệ thống Dashboard Power BI/Tableau và đề xuất quyết định dựa trên dữ liệu."
-        },
-
-        # --- Nhóm EE1 / EE2 / ME1: Nhúng, Vi mạch, Tự động hóa, Cơ điện tử ---
-        {
-            "title": "Fresher Embedded Firmware Engineer (C/C++ & Automotive)",
-            "major_code": "EE1",
-            "level": "Fresher",
-            "companies": ["Bosch VN", "LG R&D", "Samsung R&D", "FPT Software", "Viettel High Tech"],
-            "salary_range": (11.5, 19.0),
-            "min_gpa": 2.7,
-            "min_eng": 3,
-            "min_exp": 2,
-            "work_modes": ["Onsite", "Hybrid"],
-            "training": (8.5, 9.4),
-            "welfare": (8.0, 9.2),
-            "pressure": (5.0, 6.8),
-            "skills": [
-                ("C / C++", 4, 3.0, 1),
-                ("Vi điều khiển (STM32 / ARM / ESP32)", 3, 2.8, 1),
-                ("RTOS / Embedded Linux", 3, 2.5, 1),
-                ("Giao thức Công nghiệp (CAN / Modbus / MQTT)", 3, 2.2, 0),
-                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 3, 2.0, 1),
-            ],
-            "desc": "Phát triển phần mềm nhúng (Firmware, AUTOSAR, Infotainment) cho ô tô thông minh và thiết bị IoT công nghiệp."
-        },
-        {
-            "title": "Fresher VLSI / IC Design & Verification Engineer",
-            "major_code": "EE1",
-            "level": "Fresher",
-            "companies": ["Dolphin Tech", "FPT Semi", "Viettel High Tech", "Samsung R&D"],
-            "salary_range": (13.0, 22.0),
-            "min_gpa": 3.0,
-            "min_eng": 4,
-            "min_exp": 3,
-            "work_modes": ["Onsite"],
-            "training": (8.8, 9.5),
-            "welfare": (8.2, 9.1),
-            "pressure": (5.5, 7.2),
-            "skills": [
-                ("Thiết kế Vi mạch (Verilog / VHDL / FPGA)", 4, 3.0, 1),
-                ("C / C++", 3, 2.5, 1),
-                ("Linux / Shell Scripting", 3, 2.0, 1),
-                ("Thiết kế Mạch PCB (Altium / OrCAD)", 2, 1.8, 0),
-                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 4, 2.2, 1),
-            ],
-            "desc": "Thiết kế RTL, kiểm tra xác thực vi mạch số (ASIC/SoC Verification) và lập trình FPGA cho chip bán dẫn thế hệ mới."
-        },
-        {
-            "title": "Hardware & IoT Circuit Design Engineer",
-            "major_code": "EE1",
-            "level": "Fresher",
-            "companies": ["Viettel High Tech", "Bosch VN", "Canon VN"],
-            "salary_range": (11.0, 17.5),
-            "min_gpa": 2.7,
-            "min_eng": 3,
-            "min_exp": 2,
-            "work_modes": ["Onsite"],
-            "training": (8.0, 9.0),
-            "welfare": (7.8, 8.8),
-            "pressure": (5.2, 6.8),
-            "skills": [
-                ("Thiết kế Mạch PCB (Altium / OrCAD)", 4, 3.0, 1),
-                ("Vi điều khiển (STM32 / ARM / ESP32)", 3, 2.6, 1),
-                ("C / C++", 3, 2.2, 1),
-                ("MATLAB / Simulink", 3, 1.8, 0),
-            ],
-            "desc": "Thiết kế sơ đồ nguyên lý, layout mạch PCB nhiều lớp và đo kiểm phần cứng cho thiết bị viễn thông 5G và IoT."
-        },
-        {
-            "title": "Kỹ sư Tự động hóa & Điều khiển Công nghiệp (PLC / SCADA)",
-            "major_code": "EE2",
-            "level": "Fresher",
-            "companies": ["Siemens", "ABB Vietnam", "Canon VN", "Bosch VN"],
-            "salary_range": (11.0, 18.5),
-            "min_gpa": 2.7,
-            "min_eng": 3,
-            "min_exp": 2,
-            "work_modes": ["Onsite"],
-            "training": (8.5, 9.4),
-            "welfare": (8.2, 9.3),
-            "pressure": (4.8, 6.5),
-            "skills": [
-                ("PLC / SCADA / HMI (Siemens / Mitsubishi)", 4, 3.0, 1),
-                ("Giao thức Công nghiệp (CAN / Modbus / MQTT)", 3, 2.5, 1),
-                ("MATLAB / Simulink", 3, 2.2, 0),
-                ("Thiết kế Mạch PCB (Altium / OrCAD)", 2, 1.8, 0),
-                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 3, 2.0, 1),
-            ],
-            "desc": "Lập trình PLC Siemens/ABB, thiết kế giao diện giám sát SCADA và triển khai giải pháp nhà máy thông minh (Smart Factory)."
-        },
-        {
-            "title": "Kỹ sư Robot & Hệ thống Điều khiển Chuyển động (Robotics)",
-            "major_code": "EE2",
-            "level": "Fresher",
-            "companies": ["ABB Vietnam", "Viettel High Tech", "VinBigdata", "Samsung R&D"],
-            "salary_range": (12.5, 20.5),
             "min_gpa": 2.9,
             "min_eng": 4,
             "min_exp": 3,
-            "work_modes": ["Onsite", "Hybrid"],
-            "training": (8.4, 9.3),
-            "welfare": (8.0, 9.0),
-            "pressure": (5.5, 7.0),
+            "work_modes": ["Hybrid", "Hybrid", "Onsite", "Hybrid", "Onsite", "Remote"],
             "skills": [
-                ("ROS / Robot Điều khiển Chuyển động", 3, 3.0, 1),
-                ("C / C++", 3, 2.8, 1),
-                ("Python", 3, 2.4, 1),
-                ("MATLAB / Simulink", 3, 2.2, 0),
-                ("PLC / SCADA / HMI (Siemens / Mitsubishi)", 3, 2.0, 0),
+                ("Python", 2.0, 1),
+                ("SQL & Cơ sở dữ liệu", 2.0, 1),
+                ("Phân tích Dữ liệu (Pandas / NumPy)", 2.0, 1),
+                ("Apache Spark / Kafka / Airflow", 1.0, 0),
+                ("Xác suất Thống kê & Tối ưu hóa", 1.0, 0),
+                ("Power BI / Tableau", 1.0, 0),
             ],
-            "desc": "Nghiên cứu điều khiển robot tự hành AGV/AMR, cánh tay robot công nghiệp và tích hợp cảm biến thông minh."
+            "desc": "Xây dựng Data Lakehouse, đường ống ETL và các mô hình phân tích dữ liệu lớn phục vụ ra quyết định.",
         },
         {
-            "title": "Kỹ sư Thiết kế Cơ điện tử & Tự động hóa Sản xuất (R&D Mechatronics)",
-            "major_code": "ME1",
+            "title": "Fresher DevOps & Cloud Engineer",
+            "job_field": "IT",
+            "target_major": "IT-E7",
             "level": "Fresher",
-            "companies": ["Canon VN", "ABB Vietnam", "Samsung R&D", "Siemens", "Viettel High Tech"],
-            "salary_range": (10.5, 17.5),
-            "min_gpa": 2.6,
-            "min_eng": 3,
-            "min_exp": 2,
-            "work_modes": ["Onsite"],
-            "training": (8.0, 9.1),
-            "welfare": (7.8, 9.0),
-            "pressure": (5.0, 6.8),
+            "offices": ["OFF_FPTSMART_CG", "OFF_CMC_HN", "OFF_VIETTEL_CG", "OFF_NASHTECH_HCM"],
+            "salary_range": (13.0, 21.0),
+            "min_gpa": 2.7,
+            "min_eng": 4,
+            "min_exp": 3,
+            "work_modes": ["Hybrid", "Remote", "Onsite", "Remote"],
             "skills": [
-                ("CAD / CAM / SolidWorks / AutoCAD", 4, 3.0, 1),
-                ("PLC / SCADA / HMI (Siemens / Mitsubishi)", 3, 2.5, 1),
-                ("ROS / Robot Điều khiển Chuyển động", 2, 2.0, 0),
-                ("C / C++", 2, 1.8, 0),
-                ("Giải quyết vấn đề & Tư duy phản biện", 4, 2.0, 0),
+                ("Linux / Shell Scripting", 2.0, 1),
+                ("Docker & Containerization", 2.0, 1),
+                ("CI/CD Pipelines (Jenkins / GitHub Actions)", 2.0, 1),
+                ("Kubernetes (K8s)", 1.0, 0),
+                ("AWS / Google Cloud / Azure", 1.0, 0),
             ],
-            "desc": "Thiết kế mô hình cơ khí 3D trên SolidWorks, tích hợp cơ cấu chấp hành điện - khí nén và dây chuyền lắp ráp tự động."
+            "desc": "Tự động hóa triển khai CI/CD, vận hành Kubernetes cluster và hạ tầng Cloud đa vùng.",
         },
-
-        # --- Nhóm EM1 / EM2: Business Analyst, Product Owner, ERP Consultant, FinTech/Supply Chain ---
         {
-            "title": "Fresher IT Business Analyst (IT BA - Banking & Enterprise)",
-            "major_code": "EM1",
+            "title": "Fresher Cyber Security & AppSec Engineer",
+            "job_field": "IT",
+            "target_major": "IT-E15",
             "level": "Fresher",
-            "companies": ["Techcombank", "MB Bank", "MISA", "FPT Software", "CMC", "One Mount"],
-            "salary_range": (10.5, 17.5),
+            "offices": ["OFF_VIETTEL_CG", "OFF_TCB_HN", "OFF_MB_HN", "OFF_FPT_CG"],
+            "salary_range": (13.5, 22.0),
             "min_gpa": 2.8,
             "min_eng": 4,
             "min_exp": 2,
-            "work_modes": ["Hybrid", "Onsite"],
-            "training": (8.2, 9.2),
-            "welfare": (8.0, 9.2),
-            "pressure": (5.2, 7.0),
+            "work_modes": ["Onsite", "Onsite", "Onsite", "Hybrid"],
             "skills": [
-                ("Phân tích Nghiệp vụ (Business Analysis / UML / BPMN)", 4, 3.0, 1),
-                ("SQL & Cơ sở dữ liệu", 3, 2.6, 1),
-                ("Quản lý Sản phẩm (Product Management / Agile Scrum)", 3, 2.2, 0),
-                ("UI/UX Design & Figma Prototyping", 3, 2.0, 0),
-                ("Thuyết trình & Viết báo cáo chuyên nghiệp", 4, 2.4, 1),
-                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 4, 2.2, 1),
+                ("An toàn thông tin (Cybersecurity / Pentest)", 2.0, 1),
+                ("Linux / Shell Scripting", 2.0, 1),
+                ("Python", 2.0, 1),
+                ("Git / GitHub / GitLab CI", 1.0, 0),
+                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 1.0, 0),
             ],
-            "desc": "Khảo sát yêu cầu người dùng, mô hình hóa quy trình BPMN/UML, viết tài liệu SRS/User Story và phối hợp cùng đội ngũ kỹ sư."
+            "desc": "Kiểm thử xâm nhập ứng dụng (Pentest), đánh giá an toàn mã nguồn và giám sát SOC.",
         },
         {
-            "title": "Fresher ERP Functional Consultant (SAP / Odoo)",
-            "major_code": "EM1",
+            "title": "Fresher Bridge Software Engineer (BrSE / Japan IT)",
+            "job_field": "IT",
+            "target_major": "IT-E6",
             "level": "Fresher",
-            "companies": ["KPMG Vietnam", "FPT Software", "MISA", "CMC"],
-            "salary_range": (10.0, 16.5),
+            "offices": ["OFF_FPT_CG", "OFF_FPT_HL", "OFF_SUN_HN", "OFF_CMC_HN", "OFF_FPT_HCM"],
+            "salary_range": (15.0, 24.0),
+            "min_gpa": 2.6,
+            "min_eng": 3,
+            "min_exp": 2,
+            "work_modes": ["Onsite", "Hybrid", "Hybrid", "Remote", "Remote"],
+            "skills": [
+                ("Tiếng Nhật (JLPT N3 / N2)", 2.0, 1),
+                ("SQL & Cơ sở dữ liệu", 2.0, 1),
+                ("Lập trình Hướng đối tượng (OOP)", 2.0, 1),
+                ("Phân tích Nghiệp vụ (Business Analysis / UML / BPMN)", 1.0, 0),
+                ("Làm việc nhóm & Giao tiếp Kỹ thuật", 1.0, 0),
+            ],
+            "desc": "Kỹ sư cầu nối trao đổi yêu cầu nghiệp vụ và thiết kế kỹ thuật trực tiếp với khách hàng Nhật Bản.",
+        },
+        {
+            "title": "Fresher Mobile & Automation QA Engineer",
+            "job_field": "IT",
+            "target_major": "IT2",
+            "level": "Fresher",
+            "offices": ["OFF_SAMSUNG_HN", "OFF_MISA_HN", "OFF_NASHTECH_HN", "OFF_BOSCH_HCM", "OFF_FPT_HCM"],
+            "salary_range": (9.5, 15.5),
+            "min_gpa": 2.5,
+            "min_eng": 3,
+            "min_exp": 0,
+            "work_modes": ["Onsite", "Hybrid", "Hybrid", "Hybrid", "Remote"],
+            "skills": [
+                ("Automated Testing / Selenium", 2.0, 1),
+                ("SQL & Cơ sở dữ liệu", 2.0, 1),
+                ("Python", 1.0, 0),
+                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 1.0, 0),
+                ("Giải quyết vấn đề & Tư duy phản biện", 1.0, 0),
+            ],
+            "desc": "Xây dựng kịch bản kiểm thử tự động (Automation Test) đảm bảo chất lượng phần mềm trước khi phát hành.",
+        },
+        {
+            "title": "Thực tập sinh Tài năng CNTT (IT Trainee - Không yêu cầu KN/Kỹ năng cứng)",
+            "job_field": "IT",
+            "target_major": "IT1",
+            "level": "Intern",
+            "offices": ["OFF_FPT_CG", "OFF_FPT_HCM"],
+            "salary_range": (5.0, 8.0),
+            "min_gpa": 2.5,
+            "min_eng": 3,
+            "min_exp": 0,
+            "work_modes": ["Hybrid", "Remote"],
+            "skills": [],  # Tin mẫu kiểm chứng quy tắc: tin không yêu cầu kỹ năng nhận 100 điểm C1
+            "desc": "Chương trình đào tạo tân binh CNTT toàn diện từ con số 0 dành cho sinh viên mới tốt nghiệp.",
+        },
+
+        # --- Nhóm việc Tự động hóa & Nhúng / Vi mạch (job_field = 'AUTOMATION') ---
+        {
+            "title": "Fresher Embedded Firmware & Automotive Engineer",
+            "job_field": "AUTOMATION",
+            "target_major": "ET1",
+            "level": "Fresher",
+            "offices": ["OFF_BOSCH_HN", "OFF_LG_HN", "OFF_SAMSUNG_HN", "OFF_VHT_HL", "OFF_BOSCH_HCM"],
+            "salary_range": (12.0, 19.5),
             "min_gpa": 2.7,
+            "min_eng": 3,
+            "min_exp": 2,
+            "work_modes": ["Onsite", "Onsite", "Onsite", "Onsite", "Hybrid"],
+            "skills": [
+                ("C / C++", 2.0, 1),
+                ("Vi điều khiển (STM32 / ARM / ESP32)", 2.0, 1),
+                ("RTOS / Embedded Linux", 1.0, 0),
+                ("Giao thức Công nghiệp (CAN / Modbus / MQTT)", 1.0, 0),
+                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 1.0, 0),
+            ],
+            "desc": "Lập trình phần mềm nhúng Firmware, AUTOSAR và hệ thống điều khiển điện tử trên ô tô thông minh.",
+        },
+        {
+            "title": "Fresher VLSI / IC Design & FPGA Engineer",
+            "job_field": "AUTOMATION",
+            "target_major": "ET1",
+            "level": "Fresher",
+            "offices": ["OFF_DOLPHIN_HN", "OFF_FPTSEMI_CG", "OFF_VHT_CG", "OFF_SAMSUNG_HN"],
+            "salary_range": (13.5, 22.5),
+            "min_gpa": 3.0,
             "min_eng": 4,
             "min_exp": 2,
-            "work_modes": ["Hybrid", "Onsite"],
-            "training": (8.5, 9.3),
-            "welfare": (7.8, 8.9),
-            "pressure": (5.5, 7.2),
+            "work_modes": ["Onsite", "Onsite", "Onsite", "Onsite"],
             "skills": [
-                ("Hệ thống ERP (SAP / Odoo)", 3, 3.0, 1),
-                ("Phân tích Nghiệp vụ (Business Analysis / UML / BPMN)", 3, 2.8, 1),
-                ("SQL & Cơ sở dữ liệu", 3, 2.2, 1),
-                ("Excel Nâng cao & VBA", 4, 2.0, 0),
-                ("Tiếng Anh Thương mại & Thuyết trình (IELTS 6.5+)", 3, 2.0, 0),
+                ("Thiết kế Vi mạch (Verilog / VHDL / FPGA)", 2.0, 1),
+                ("C / C++", 2.0, 1),
+                ("Linux / Shell Scripting", 1.0, 0),
+                ("Thiết kế Mạch PCB (Altium / OrCAD)", 1.0, 0),
+                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 2.0, 1),
             ],
-            "desc": "Tư vấn triển khai các phân hệ ERP (Tài chính kế toán, Mua hàng, Kho vận, Sản xuất) cho doanh nghiệp lớn."
+            "desc": "Thiết kế RTL, kiểm thử xác thực vi mạch bán dẫn (ASIC/SoC Verification) và lập trình FPGA.",
         },
         {
-            "title": "Associate Product Manager / Management Trainee (Tech Product)",
-            "major_code": "EM2",
-            "level": "Management Trainee",
-            "companies": ["Shopee VN", "VNG", "MoMo", "Base.vn", "One Mount"],
-            "salary_range": (14.0, 23.0),
-            "min_gpa": 3.2,
-            "min_eng": 5,
-            "min_exp": 3,
-            "work_modes": ["Hybrid", "Onsite"],
-            "training": (9.0, 9.7),
-            "welfare": (8.6, 9.5),
-            "pressure": (6.5, 8.2),
-            "skills": [
-                ("Quản lý Sản phẩm (Product Management / Agile Scrum)", 4, 3.0, 1),
-                ("Phân tích Nghiệp vụ (Business Analysis / UML / BPMN)", 3, 2.5, 1),
-                ("Power BI / Tableau", 3, 2.2, 0),
-                ("Digital Marketing & Growth Analytics", 3, 2.2, 0),
-                ("Tiếng Anh Thương mại & Thuyết trình (IELTS 6.5+)", 4, 2.8, 1),
-                ("Giải quyết vấn đề & Tư duy phản biện", 4, 2.5, 1),
-            ],
-            "desc": "Chương trình Quản trị viên tập sự phát triển sản phẩm công nghệ, điều phối chiến lược tăng trưởng người dùng và tối ưu tính năng."
-        },
-        {
-            "title": "Supply Chain & Operations Data Analyst",
-            "major_code": "EM2",
+            "title": "Kỹ sư Điều khiển Tự động hóa & Robot Công nghiệp (PLC / SCADA / ROS)",
+            "job_field": "AUTOMATION",
+            "target_major": "EE2",
             "level": "Fresher",
-            "companies": ["Shopee VN", "Canon VN", "One Mount", "Bosch VN"],
-            "salary_range": (10.0, 16.0),
+            "offices": ["OFF_SIEMENS_HN", "OFF_ABB_HN", "OFF_CANON_HN", "OFF_VHT_HL", "OFF_SIEMENS_HCM"],
+            "salary_range": (11.5, 18.5),
             "min_gpa": 2.7,
+            "min_eng": 3,
+            "min_exp": 2,
+            "work_modes": ["Onsite", "Onsite", "Onsite", "Onsite", "Hybrid"],
+            "skills": [
+                ("PLC / SCADA / HMI (Siemens / Mitsubishi)", 2.0, 1),
+                ("Giao thức Công nghiệp (CAN / Modbus / MQTT)", 2.0, 1),
+                ("MATLAB / Simulink", 1.0, 0),
+                ("ROS / Robot Điều khiển Chuyển động", 1.0, 0),
+                ("C / C++", 1.0, 0),
+            ],
+            "desc": "Thiết kế hệ thống điều khiển tự động PLC Siemens/ABB, giám sát SCADA và tích hợp robot nhà máy thông minh.",
+        },
+
+        # --- Nhóm việc Khác: Cơ điện tử, BA/ERP, Quản trị sản phẩm & Phân tích kinh doanh (job_field = 'OTHER') ---
+        {
+            "title": "Kỹ sư Thiết kế Cơ điện tử & Tự động hóa Sản xuất (R&D Mechatronics)",
+            "job_field": "OTHER",
+            "target_major": "ME1",
+            "level": "Fresher",
+            "offices": ["OFF_CANON_HN", "OFF_ABB_HN", "OFF_SAMSUNG_HN"],
+            "salary_range": (11.0, 17.5),
+            "min_gpa": 2.6,
+            "min_eng": 3,
+            "min_exp": 2,
+            "work_modes": ["Onsite", "Onsite", "Onsite"],
+            "skills": [
+                ("CAD / CAM / SolidWorks / AutoCAD", 2.0, 1),
+                ("PLC / SCADA / HMI (Siemens / Mitsubishi)", 2.0, 1),
+                ("ROS / Robot Điều khiển Chuyển động", 1.0, 0),
+                ("Giải quyết vấn đề & Tư duy phản biện", 1.0, 0),
+            ],
+            "desc": "Thiết kế mô hình cơ khí 3D trên SolidWorks và tích hợp hệ thống chấp hành cơ điện tử.",
+        },
+        {
+            "title": "Fresher Business Analyst & ERP Consultant (BA / SAP / Product)",
+            "job_field": "OTHER",
+            "target_major": "EM2",
+            "level": "Fresher",
+            "offices": ["OFF_KPMG_HN", "OFF_TCB_HN", "OFF_MISA_HN", "OFF_BASE_HN", "OFF_SHOPEE_HCM"],
+            "salary_range": (11.0, 18.0),
+            "min_gpa": 2.8,
             "min_eng": 4,
             "min_exp": 2,
-            "work_modes": ["Onsite", "Hybrid"],
-            "training": (8.0, 9.0),
-            "welfare": (8.0, 9.0),
-            "pressure": (5.0, 6.8),
+            "work_modes": ["Hybrid", "Hybrid", "Onsite", "Hybrid", "Remote"],
             "skills": [
-                ("Quản trị Chuỗi cung ứng & Logistics (Supply Chain)", 4, 3.0, 1),
-                ("Excel Nâng cao & VBA", 4, 2.8, 1),
-                ("Power BI / Tableau", 3, 2.4, 1),
-                ("SQL & Cơ sở dữ liệu", 3, 2.2, 0),
-                ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 4, 2.0, 1),
+                ("Phân tích Nghiệp vụ (Business Analysis / UML / BPMN)", 2.0, 1),
+                ("SQL & Cơ sở dữ liệu", 2.0, 1),
+                ("Quản lý Sản phẩm (Product Management / Agile Scrum)", 1.0, 0),
+                ("Power BI / Tableau", 1.0, 0),
+                ("Thuyết trình & Viết báo cáo chuyên nghiệp", 2.0, 1),
             ],
-            "desc": "Phân tích dữ liệu vận hành chuỗi cung ứng, tối ưu hóa luồng hàng hóa, dự báo tồn kho và chi phí logistics."
+            "desc": "Phân tích quy trình nghiệp vụ doanh nghiệp, viết tài liệu SRS/User Story và tư vấn giải pháp chuyển đổi số.",
+        },
+        {
+            "title": "Chuyên viên Mô hình hóa Định lượng & Phân tích Rủi ro (Quantitative Analyst)",
+            "job_field": "OTHER",
+            "target_major": "MI1",
+            "level": "Fresher",
+            "offices": ["OFF_TCB_HN", "OFF_MB_HN", "OFF_TCB_HCM"],
+            "salary_range": (14.0, 22.0),
+            "min_gpa": 3.0,
+            "min_eng": 4,
+            "min_exp": 2,
+            "work_modes": ["Hybrid", "Onsite", "Remote"],
+            "skills": [
+                ("Xác suất Thống kê & Tối ưu hóa", 2.0, 1),
+                ("Python", 2.0, 1),
+                ("SQL & Cơ sở dữ liệu", 2.0, 1),
+                ("R / Thống kê ứng dụng", 1.0, 0),
+                ("Phân tích Tài chính & Rủi ro (FinTech / Credit Scoring)", 1.0, 0),
+            ],
+            "desc": "Xây dựng mô hình toán thống kê đánh giá rủi ro tín dụng và tối ưu hóa danh mục tài chính.",
         },
     ]
 
-    # Bản đồ khoảng cách ước tính từ khu vực Bách Khoa (Hai Bà Trưng) đến các quận tại Hà Nội
-    district_distance_map = {
-        "Hai Bà Trưng (Times City)": 3.2,
-        "Hai Bà Trưng": 2.0,
-        "Hoàn Kiếm": 3.8,
-        "Đống Đa": 4.2,
-        "Ba Đình": 5.5,
-        "Hoàng Mai / Bắc Ninh": 6.5,
-        "Cầu Giấy": 8.5,
-        "Cầu Giấy / Hòa Lạc": 9.5,
-        "Nam Từ Liêm": 10.2,
-        "Nam Từ Liêm (Keangnam)": 9.8,
-        "Long Biên": 8.0,
-        "Bắc Từ Liêm (Tây Hồ Tây)": 11.0,
-        "Đông Anh (KCN Bắc Thăng Long)": 18.5,
-        "Thạch Thất (Hòa Lạc) / Cầu Giấy": 14.0,
-    }
-
-    jobs_data = []
-    job_counter = 1
     rng = random.Random(2026)
+    jobs_list: List[Dict[str, Any]] = []
+    counter = 1
 
-    for tpl in job_templates:
-        for idx, comp_short in enumerate(tpl["companies"]):
-            # Bổ sung biến thể thực tập / fresher / junior để đạt >105 việc làm đa dạng
-            levels_to_create = [tpl["level"]]
+    for tpl in templates:
+        for idx, off_code in enumerate(tpl["offices"]):
+            levels = [tpl["level"]]
             if idx == 0 and tpl["level"] == "Fresher":
-                levels_to_create.append("Junior")
+                levels.append("Junior")
             elif idx == 1 and tpl["level"] == "Fresher":
-                levels_to_create.append("Intern")
+                levels.append("Intern")
 
-            for lv in levels_to_create:
-                sal_min, sal_max = tpl["salary_range"]
-                min_gpa = tpl["min_gpa"]
-                min_eng = tpl["min_eng"]
-                min_exp = tpl["min_exp"]
+            for lv in levels:
+                s_min, s_max = tpl["salary_range"]
+                gpa = tpl["min_gpa"]
+                eng = tpl["min_eng"]
+                exp = tpl["min_exp"]
 
                 if lv == "Intern":
-                    sal_min = round(max(4.0, sal_min * 0.45), 1)
-                    sal_max = round(max(7.0, sal_max * 0.50), 1)
-                    min_gpa = round(max(2.3, min_gpa - 0.2), 2)
-                    min_exp = 0
+                    s_min = round(max(4.5, s_min * 0.45), 1)
+                    s_max = round(max(7.5, s_max * 0.50), 1)
+                    gpa = round(max(2.3, gpa - 0.2), 2)
+                    exp = 0
                 elif lv == "Junior":
-                    sal_min = round(sal_min * 1.25 + rng.uniform(-0.5, 1.0), 1)
-                    sal_max = round(sal_max * 1.30 + rng.uniform(0.0, 1.5), 1)
-                    min_gpa = round(min(3.4, min_gpa + 0.1), 2)
-                    min_exp = max(6, min_exp + 3)
+                    s_min = round(s_min * 1.25 + rng.uniform(0.0, 1.0), 1)
+                    s_max = round(s_max * 1.30 + rng.uniform(0.0, 1.5), 1)
+                    gpa = round(min(3.3, gpa + 0.1), 2)
+                    exp = max(6, exp + 4)
                 else:
-                    sal_min = round(sal_min + rng.uniform(-0.8, 1.2), 1)
-                    sal_max = round(sal_max + rng.uniform(-0.5, 1.8), 1)
+                    s_min = round(s_min + rng.uniform(-0.5, 1.0), 1)
+                    s_max = round(s_max + rng.uniform(0.0, 1.5), 1)
 
                 title = tpl["title"]
-                if lv == "Intern":
-                    title = title.replace("Fresher", "Thực tập sinh Tài năng (Intern)").replace("Junior", "Intern")
+                if lv == "Intern" and "Fresher" in title:
+                    title = title.replace("Fresher", "Thực tập sinh (Intern)")
                 elif lv == "Junior" and "Fresher" in title:
                     title = title.replace("Fresher", "Junior")
 
-                work_mode = tpl["work_modes"][idx % len(tpl["work_modes"])]
-                training_score = round(rng.uniform(*tpl["training"]), 1)
-                welfare_score = round(rng.uniform(*tpl["welfare"]), 1)
-                pressure_score = round(rng.uniform(*tpl["pressure"]), 1)
+                w_mode = tpl["work_modes"][idx % len(tpl["work_modes"])]
+                job_code = f"JOB-{counter:03d}"
+                counter += 1
 
-                job_code = f"JOB-{job_counter:03d}"
-                job_counter += 1
-
-                jobs_data.append({
+                jobs_list.append({
                     "job_code": job_code,
-                    "company_short": comp_short,
-                    "major_code": tpl["major_code"],
-                    "title": f"{title} - {comp_short}",
+                    "office_code": off_code,
+                    "target_major_code": tpl["target_major"],
+                    "job_field": tpl["job_field"],
+                    "title": title,
                     "level": lv,
-                    "salary_min": sal_min,
-                    "salary_max": sal_max,
-                    "min_gpa": min_gpa,
-                    "min_english_tier": min_eng,
-                    "min_exp_months": min_exp,
-                    "work_mode": work_mode,
-                    "training_score": training_score,
-                    "welfare_score": welfare_score,
-                    "overtime_pressure_score": pressure_score,
-                    "slots": rng.randint(2, 8),
+                    "salary_min": s_min,
+                    "salary_max": s_max,
+                    "min_gpa": gpa,
+                    "min_english_tier": eng,
+                    "min_exp_months": exp,
+                    "work_mode": w_mode,
+                    "slots": rng.randint(2, 6),
                     "description": tpl["desc"],
-                    "benefits_summary": "Lương tháng 13-15, thưởng hiệu quả dự án, bảo hiểm sức khỏe cao cấp, lộ trình Mentorship 1-1 cho SV mới tốt nghiệp.",
+                    "benefits_summary": "Lương tháng 13, bảo hiểm sức khỏe toàn diện, đào tạo Mentorship 1-1 cho sinh viên mới tốt nghiệp.",
                     "skills": tpl["skills"],
-                    "district_distance_map": district_distance_map,
                 })
 
-    return jobs_data
+    return jobs_list
 
 
-# 5. Danh sách 10 Hồ sơ Sinh viên Tốt nghiệp Mẫu (Đa dạng ngành, GPA, Kỹ năng & Định hướng)
-STUDENT_PROFILES = [
+# 6. Danh sách 10 Hồ sơ Sinh viên Mẫu Phát hành (is_sample = 1)
+# Hồ sơ #1 dùng đúng địa chỉ chuẩn trong Báo cáo: 319 Tây Sơn, Phường Kim Liên (KV Ngã Tư Sở cũ) -> FPT Tower, 10 Phạm Văn Bạch, Phường Cầu Giấy
+SAMPLE_STUDENTS: List[Dict[str, Any]] = [
     {
         "student_code": "20215001",
-        "full_name": "Nguyễn Minh Quân (CNTT - Định hướng AI/Data)",
-        "major_code": "DS1",
+        "full_name": "Nguyễn Minh Quân (CNTT KHMT - 319 Tây Sơn, P. Kim Liên)",
+        "major_code": "IT1",
         "gpa": 3.45,
         "english_tier": 5,
         "english_cert": "IELTS 7.0",
         "internship_months": 6,
-        "min_expected_salary": 13.0,
-        "preferred_city": "Hà Nội",
-        "current_district": "Hai Bà Trưng",
-        "max_distance_km": 14.0,
+        "province_code": "HN",
+        "ward_code": "HN_KIM_LIEN",
+        "street_address": "Số 319 Tây Sơn (khu vực Ngã Tư Sở cũ)",
+        "min_expected_salary": 12.0,
+        "max_radius_km": 25.0,
         "preferred_work_mode": "Any",
-        "career_goal": "Trở thành AI / Machine Learning Engineer hoặc Data Scientist tại các công ty công nghệ lớn có bài toán dữ liệu thực tế.",
-        "persona_preset": "growth_focused",
+        "career_goal": "Ứng tuyển Kỹ sư Phần mềm Python / AI / Machine Learning tại các doanh nghiệp công nghệ tại Hà Nội.",
+        "persona_preset": "default_40_30_20_10",
         "skills": [
-            ("Python", 5),
-            ("Machine Learning (Scikit-learn/XGBoost)", 4),
-            ("Deep Learning (PyTorch / TensorFlow)", 4),
-            ("Xử lý Ngôn ngữ Tự nhiên (NLP / LLM / RAG)", 4),
-            ("Phân tích Dữ liệu (Pandas / NumPy)", 5),
-            ("SQL & Cơ sở dữ liệu", 4),
-            ("Xác suất Thống kê & Tối ưu hóa", 4),
-            ("Docker & Containerization", 3),
-            ("Git / GitHub / GitLab CI", 4),
-            ("Tiếng Anh Thương mại & Thuyết trình (IELTS 6.5+)", 4),
-            ("Khả năng tự học công nghệ mới", 5),
+            "Python",
+            "Machine Learning (Scikit-learn/XGBoost)",
+            "Deep Learning (PyTorch / TensorFlow)",
+            "Xử lý Ngôn ngữ Tự nhiên (NLP / LLM / RAG)",
+            "Phân tích Dữ liệu (Pandas / NumPy)",
+            "SQL & Cơ sở dữ liệu",
+            "FastAPI / Django",
+            "Docker & Containerization",
+            "Git / GitHub / GitLab CI",
+            "Xác suất Thống kê & Tối ưu hóa",
+            "Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu",
         ],
     },
     {
         "student_code": "20215108",
-        "full_name": "Trần Hoàng Nam (Kỹ thuật Phần mềm - Backend Java/Go)",
+        "full_name": "Trần Hoàng Nam (Kỹ thuật Máy tính - P. Bạch Mai, Bách Khoa)",
         "major_code": "IT2",
         "gpa": 3.18,
         "english_tier": 4,
         "english_cert": "TOEIC 750",
-        "internship_months": 5,
+        "internship_months": 6,
+        "province_code": "HN",
+        "ward_code": "HN_BACH_MAI",
+        "street_address": "Số 42 Tạ Quang Bửu",
         "min_expected_salary": 12.0,
-        "preferred_city": "Hà Nội",
-        "current_district": "Đống Đa",
-        "max_distance_km": 12.0,
+        "max_radius_km": 20.0,
         "preferred_work_mode": "Any",
-        "career_goal": "Phát triển hệ thống Backend Microservices chịu tải cao tại các ngân hàng số hoặc tập đoàn công nghệ.",
+        "career_goal": "Phát triển hệ thống Backend Java Spring Boot / Golang cho Ngân hàng số và Tập đoàn lớn.",
         "persona_preset": "income_focused",
         "skills": [
-            ("Java", 4),
-            ("Spring Boot", 4),
-            ("Golang", 3),
-            ("SQL & Cơ sở dữ liệu", 4),
-            ("Cấu trúc dữ liệu & Giải thuật", 4),
-            ("Lập trình Hướng đối tượng (OOP)", 4),
-            ("RESTful API / GraphQL", 4),
-            ("Docker & Containerization", 3),
-            ("Redis / Elasticsearch / Message Queue", 3),
-            ("Git / GitHub / GitLab CI", 4),
-            ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 4),
+            "Java",
+            "Spring Boot",
+            "Golang",
+            "SQL & Cơ sở dữ liệu",
+            "Cấu trúc dữ liệu & Giải thuật",
+            "Lập trình Hướng đối tượng (OOP)",
+            "RESTful API / GraphQL",
+            "Docker & Containerization",
+            "Redis / Elasticsearch / Message Queue",
+            "Git / GitHub / GitLab CI",
+            "Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu",
         ],
     },
     {
         "student_code": "20215234",
-        "full_name": "Lê Thu Hà (CNTT - Fullstack Web React/Node.js)",
-        "major_code": "IT2",
-        "gpa": 2.95,
+        "full_name": "Lê Thu Hà (Global ICT - Frontend React, P. Cầu Giấy)",
+        "major_code": "IT-E7",
+        "gpa": 3.05,
         "english_tier": 4,
-        "english_cert": "TOEIC 680",
+        "english_cert": "IELTS 6.5",
         "internship_months": 4,
-        "min_expected_salary": 10.0,
-        "preferred_city": "Hà Nội",
-        "current_district": "Cầu Giấy",
-        "max_distance_km": 10.0,
-        "preferred_work_mode": "Hybrid",
-        "career_goal": "Làm việc ở môi trường trẻ trung, cân bằng cuộc sống, phát triển sản phẩm Web Frontend/Fullstack với React & TypeScript.",
-        "persona_preset": "work_life_balance",
+        "province_code": "HN",
+        "ward_code": "HN_CAU_GIAY",
+        "street_address": "Ngõ 76 Duy Tân",
+        "min_expected_salary": 11.0,
+        "max_radius_km": 15.0,
+        "preferred_work_mode": "Any",
+        "career_goal": "Phát triển sản phẩm Web Frontend / Fullstack với React.js, Next.js và TypeScript gần nơi ở.",
+        "persona_preset": "near_home_focused",
         "skills": [
-            ("JavaScript / TypeScript", 4),
-            ("React.js / Next.js", 4),
-            ("HTML5 / CSS3 / Tailwind", 5),
-            ("Node.js / Express / NestJS", 3),
-            ("RESTful API / GraphQL", 4),
-            ("SQL & Cơ sở dữ liệu", 3),
-            ("UI/UX Design & Figma Prototyping", 3),
-            ("Git / GitHub / GitLab CI", 4),
-            ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 4),
-            ("Làm việc nhóm & Giao tiếp Kỹ thuật", 4),
+            "JavaScript / TypeScript",
+            "React.js / Next.js",
+            "HTML5 / CSS3 / Tailwind",
+            "Node.js / Express / NestJS",
+            "RESTful API / GraphQL",
+            "SQL & Cơ sở dữ liệu",
+            "Git / GitHub / GitLab CI",
+            "UI/UX Design & Figma Prototyping",
+            "Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu",
         ],
     },
     {
         "student_code": "20215312",
-        "full_name": "Phạm Đức Anh (CNTT Việt-Nhật HEDSPI - Định hướng BrSE)",
-        "major_code": "IT2",
-        "gpa": 3.05,
+        "full_name": "Phạm Đức Anh (CNTT Việt-Nhật IT-E6 - Định hướng BrSE)",
+        "major_code": "IT-E6",
+        "gpa": 3.12,
         "english_tier": 3,
         "english_cert": "JLPT N2 & TOEIC 600",
         "internship_months": 4,
+        "province_code": "HN",
+        "ward_code": "HN_TU_LIEM",
+        "street_address": "Khu đô thị Mỹ Đình 1",
         "min_expected_salary": 13.0,
-        "preferred_city": "Hà Nội",
-        "current_district": "Nam Từ Liêm",
-        "max_distance_km": 15.0,
+        "max_radius_km": 35.0,
         "preferred_work_mode": "Any",
-        "career_goal": "Phát triển sự nghiệp Kỹ sư cầu nối (BrSE) hoặc Kỹ sư phần mềm thị trường Nhật Bản.",
-        "persona_preset": "income_focused",
+        "career_goal": "Trở thành Kỹ sư cầu nối (BrSE) làm việc với khách hàng Nhật Bản tại Hà Nội hoặc Hòa Lạc.",
+        "persona_preset": "default_40_30_20_10",
         "skills": [
-            ("Tiếng Nhật (JLPT N3 / N2)", 5),
-            ("Java", 3),
-            ("JavaScript / TypeScript", 3),
-            ("SQL & Cơ sở dữ liệu", 4),
-            ("Lập trình Hướng đối tượng (OOP)", 4),
-            ("Phân tích Nghiệp vụ (Business Analysis / UML / BPMN)", 4),
-            ("Làm việc nhóm & Giao tiếp Kỹ thuật", 4),
-            ("Git / GitHub / GitLab CI", 3),
-        ],
-    },
-    {
-        "student_code": "20213045",
-        "full_name": "Vũ Quốc Khánh (Điện tử Viễn thông - Nhúng & Vi mạch VLSI)",
-        "major_code": "EE1",
-        "gpa": 3.32,
-        "english_tier": 4,
-        "english_cert": "TOEIC 730",
-        "internship_months": 4,
-        "min_expected_salary": 12.0,
-        "preferred_city": "Hà Nội",
-        "current_district": "Hai Bà Trưng",
-        "max_distance_km": 15.0,
-        "preferred_work_mode": "Onsite",
-        "career_goal": "Nghiên cứu thiết kế vi mạch bán dẫn (VLSI/FPGA) hoặc lập trình nhúng Firmware tại các trung tâm R&D lớn.",
-        "persona_preset": "skill_fit_focused",
-        "skills": [
-            ("C / C++", 4),
-            ("Thiết kế Vi mạch (Verilog / VHDL / FPGA)", 4),
-            ("Vi điều khiển (STM32 / ARM / ESP32)", 4),
-            ("RTOS / Embedded Linux", 3),
-            ("Thiết kế Mạch PCB (Altium / OrCAD)", 4),
-            ("Linux / Shell Scripting", 3),
-            ("Giao thức Công nghiệp (CAN / Modbus / MQTT)", 3),
-            ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 4),
+            "Tiếng Nhật (JLPT N3 / N2)",
+            "Java",
+            "SQL & Cơ sở dữ liệu",
+            "Lập trình Hướng đối tượng (OOP)",
+            "Phân tích Nghiệp vụ (Business Analysis / UML / BPMN)",
+            "Làm việc nhóm & Giao tiếp Kỹ thuật",
+            "Git / GitHub / GitLab CI",
         ],
     },
     {
         "student_code": "20213290",
-        "full_name": "Đặng Quang Huy (Điều khiển & Tự động hóa - PLC/Robotics)",
+        "full_name": "Đặng Quang Huy (Tự động hóa EE2 - Chuyển giao IT & Tự động hóa)",
         "major_code": "EE2",
-        "gpa": 3.10,
+        "gpa": 3.15,
         "english_tier": 3,
-        "english_cert": "TOEIC 620",
+        "english_cert": "TOEIC 630",
         "internship_months": 3,
+        "province_code": "HN",
+        "ward_code": "HN_KHUONG_DINH",
+        "street_address": "Số 88 Thượng Đình",
         "min_expected_salary": 10.5,
-        "preferred_city": "Hà Nội",
-        "current_district": "Hoàng Mai",
-        "max_distance_km": 18.0,
-        "preferred_work_mode": "Onsite",
-        "career_goal": "Kỹ sư tự động hóa nhà máy thông minh, lập trình PLC/SCADA và điều khiển Robot công nghiệp.",
-        "persona_preset": "balanced",
+        "max_radius_km": 25.0,
+        "preferred_work_mode": "Any",
+        "career_goal": "Ứng tuyển Kỹ sư Tự động hóa PLC/Robotics hoặc Kỹ sư phần mềm nhúng / Python.",
+        "persona_preset": "default_40_30_20_10",
         "skills": [
-            ("PLC / SCADA / HMI (Siemens / Mitsubishi)", 4),
-            ("Giao thức Công nghiệp (CAN / Modbus / MQTT)", 4),
-            ("ROS / Robot Điều khiển Chuyển động", 3),
-            ("MATLAB / Simulink", 4),
-            ("C / C++", 3),
-            ("Python", 3),
-            ("Thiết kế Mạch PCB (Altium / OrCAD)", 3),
-            ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 3),
+            "PLC / SCADA / HMI (Siemens / Mitsubishi)",
+            "Giao thức Công nghiệp (CAN / Modbus / MQTT)",
+            "ROS / Robot Điều khiển Chuyển động",
+            "MATLAB / Simulink",
+            "C / C++",
+            "Vi điều khiển (STM32 / ARM / ESP32)",
+            "Python",
+            "SQL & Cơ sở dữ liệu",
+            "Git / GitHub / GitLab CI",
+            "Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu",
+        ],
+    },
+    {
+        "student_code": "20213045",
+        "full_name": "Vũ Quốc Khánh (Điện tử Viễn thông ET1 - Vi mạch & Nhúng)",
+        "major_code": "ET1",
+        "gpa": 3.32,
+        "english_tier": 4,
+        "english_cert": "TOEIC 740",
+        "internship_months": 4,
+        "province_code": "HN",
+        "ward_code": "HN_YEN_HOA",
+        "street_address": "Số 15 Trung Kính",
+        "min_expected_salary": 12.0,
+        "max_radius_km": 30.0,
+        "preferred_work_mode": "Any",
+        "career_goal": "Thiết kế vi mạch bán dẫn VLSI/FPGA và phần mềm nhúng tại các trung tâm R&D.",
+        "persona_preset": "skill_focused",
+        "skills": [
+            "Thiết kế Vi mạch (Verilog / VHDL / FPGA)",
+            "C / C++",
+            "Vi điều khiển (STM32 / ARM / ESP32)",
+            "RTOS / Embedded Linux",
+            "Thiết kế Mạch PCB (Altium / OrCAD)",
+            "Linux / Shell Scripting",
+            "Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu",
         ],
     },
     {
         "student_code": "20216019",
-        "full_name": "Hoàng Gia Bảo (Kỹ thuật Cơ điện tử - CAD/CAM & Robot)",
+        "full_name": "Hoàng Gia Bảo (Cơ điện tử ME1 - Sinh viên Trái ngành chuyển sang IT)",
         "major_code": "ME1",
-        "gpa": 2.88,
+        "gpa": 3.10,
         "english_tier": 3,
-        "english_cert": "TOEIC 580",
+        "english_cert": "TOEIC 610",
         "internship_months": 3,
-        "min_expected_salary": 10.0,
-        "preferred_city": "Hà Nội",
-        "current_district": "Đống Đa",
-        "max_distance_km": 20.0,
-        "preferred_work_mode": "Onsite",
-        "career_goal": "Thiết kế hệ thống cơ điện tử, máy tự động hóa sản xuất tại các tập đoàn FDI Nhật Bản / Châu Âu.",
-        "persona_preset": "balanced",
+        "province_code": "HN",
+        "ward_code": "HN_DONG_DA",
+        "street_address": "Số 102 Thái Thịnh",
+        "min_expected_salary": 9.5,
+        "max_radius_km": 25.0,
+        "preferred_work_mode": "Any",
+        "career_goal": "Sinh viên Cơ điện tử tự học lập trình Python/QA muốn so sánh cơ hội giữa đúng ngành và trái ngành sang CNTT.",
+        "persona_preset": "default_40_30_20_10",
         "skills": [
-            ("CAD / CAM / SolidWorks / AutoCAD", 5),
-            ("PLC / SCADA / HMI (Siemens / Mitsubishi)", 3),
-            ("ROS / Robot Điều khiển Chuyển động", 3),
-            ("Vi điều khiển (STM32 / ARM / ESP32)", 3),
-            ("C / C++", 3),
-            ("Giải quyết vấn đề & Tư duy phản biện", 4),
-            ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 3),
+            "CAD / CAM / SolidWorks / AutoCAD",
+            "PLC / SCADA / HMI (Siemens / Mitsubishi)",
+            "Python",
+            "SQL & Cơ sở dữ liệu",
+            "Automated Testing / Selenium",
+            "Git / GitHub / GitLab CI",
+            "Giải quyết vấn đề & Tư duy phản biện",
+            "Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu",
+        ],
+    },
+    {
+        "student_code": "20215880",
+        "full_name": "Nguyễn Quốc Thịnh (CNTT tại Nội đô TP. Hồ Chí Minh - P. Diên Hồng)",
+        "major_code": "IT1",
+        "gpa": 3.28,
+        "english_tier": 4,
+        "english_cert": "IELTS 6.5",
+        "internship_months": 4,
+        "province_code": "HCM",
+        "ward_code": "HCM_DIEN_HONG",
+        "street_address": "Số 268 Lý Thường Kiệt",
+        "min_expected_salary": 12.0,
+        "max_radius_km": 25.0,
+        "preferred_work_mode": "Any",
+        "career_goal": "Tìm việc làm Phần mềm / Data / AI tại nội đô TP. Hồ Chí Minh và các vị trí Remote toàn quốc.",
+        "persona_preset": "default_40_30_20_10",
+        "skills": [
+            "Python",
+            "Java",
+            "Spring Boot",
+            "JavaScript / TypeScript",
+            "React.js / Next.js",
+            "HTML5 / CSS3 / Tailwind",
+            "SQL & Cơ sở dữ liệu",
+            "Lập trình Hướng đối tượng (OOP)",
+            "Git / GitHub / GitLab CI",
+            "Docker & Containerization",
+            "Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu",
+        ],
+    },
+    {
+        "student_code": "20215999",
+        "full_name": "Phan Văn Minh (SV ở Đà Nẵng >50km - Kiểm chứng Chế độ Chỉ làm Remote)",
+        "major_code": "IT-E10",
+        "gpa": 3.36,
+        "english_tier": 4,
+        "english_cert": "TOEIC 785",
+        "internship_months": 6,
+        "province_code": "DN",
+        "ward_code": "DN_HAI_CHAU",
+        "street_address": "Số 54 Nguyễn Văn Linh",
+        "min_expected_salary": 11.0,
+        "max_radius_km": 30.0,
+        "preferred_work_mode": "Any",
+        "career_goal": "Sinh sống tại Đà Nẵng (>700km tới HN & TP.HCM), tìm kiếm công việc Remote 100% từ các công ty công nghệ lớn.",
+        "persona_preset": "default_40_30_20_10",
+        "skills": [
+            "Python",
+            "JavaScript / TypeScript",
+            "React.js / Next.js",
+            "HTML5 / CSS3 / Tailwind",
+            "SQL & Cơ sở dữ liệu",
+            "Machine Learning (Scikit-learn/XGBoost)",
+            "Deep Learning (PyTorch / TensorFlow)",
+            "Phân tích Dữ liệu (Pandas / NumPy)",
+            "Docker & Containerization",
+            "Linux / Shell Scripting",
+            "CI/CD Pipelines (Jenkins / GitHub Actions)",
+            "Git / GitHub / GitLab CI",
         ],
     },
     {
         "student_code": "20214115",
-        "full_name": "Ngô Phương Linh (Hệ thống Thông tin Quản lý - IT BA / Data Analyst)",
-        "major_code": "EM1",
-        "gpa": 3.52,
+        "full_name": "Ngô Phương Linh (Phân tích Kinh doanh EM2 - BA & Product)",
+        "major_code": "EM2",
+        "gpa": 3.50,
         "english_tier": 5,
         "english_cert": "IELTS 7.0",
-        "internship_months": 5,
-        "min_expected_salary": 11.0,
-        "preferred_city": "Hà Nội",
-        "current_district": "Ba Đình",
-        "max_distance_km": 12.0,
-        "preferred_work_mode": "Hybrid",
-        "career_goal": "Trở thành IT Business Analyst hoặc Product Owner trong lĩnh vực Ngân hàng số, FinTech hoặc Tư vấn ERP.",
-        "persona_preset": "growth_focused",
-        "skills": [
-            ("Phân tích Nghiệp vụ (Business Analysis / UML / BPMN)", 5),
-            ("Quản lý Sản phẩm (Product Management / Agile Scrum)", 4),
-            ("SQL & Cơ sở dữ liệu", 4),
-            ("Power BI / Tableau", 4),
-            ("UI/UX Design & Figma Prototyping", 4),
-            ("Hệ thống ERP (SAP / Odoo)", 3),
-            ("Excel Nâng cao & VBA", 4),
-            ("Thuyết trình & Viết báo cáo chuyên nghiệp", 5),
-            ("Tiếng Anh Thương mại & Thuyết trình (IELTS 6.5+)", 5),
-        ],
-    },
-    {
-        "student_code": "20214288",
-        "full_name": "Bùi Tuấn Kiệt (Kinh tế Công nghệ - Product & Supply Chain Analytics)",
-        "major_code": "EM2",
-        "gpa": 3.25,
-        "english_tier": 5,
-        "english_cert": "IELTS 6.5",
         "internship_months": 4,
+        "province_code": "HN",
+        "ward_code": "HN_BA_DINH",
+        "street_address": "Số 19 Đội Cấn",
         "min_expected_salary": 11.0,
-        "preferred_city": "Hà Nội",
-        "current_district": "Hai Bà Trưng",
-        "max_distance_km": 14.0,
+        "max_radius_km": 20.0,
         "preferred_work_mode": "Any",
-        "career_goal": "Ứng tuyển Management Trainee hoặc Chuyên viên phân tích vận hành / phát triển sản phẩm thương mại điện tử.",
-        "persona_preset": "growth_focused",
+        "career_goal": "Trở thành Business Analyst / ERP Consultant tại các ngân hàng và công ty tư vấn chuyển đổi số.",
+        "persona_preset": "profile_focused",
         "skills": [
-            ("Quản trị Chuỗi cung ứng & Logistics (Supply Chain)", 4),
-            ("Quản lý Sản phẩm (Product Management / Agile Scrum)", 4),
-            ("Power BI / Tableau", 4),
-            ("SQL & Cơ sở dữ liệu", 3),
-            ("Excel Nâng cao & VBA", 5),
-            ("Digital Marketing & Growth Analytics", 4),
-            ("Tiếng Anh Thương mại & Thuyết trình (IELTS 6.5+)", 4),
-            ("Giải quyết vấn đề & Tư duy phản biện", 4),
-        ],
-    },
-    {
-        "student_code": "20215499",
-        "full_name": "Đỗ Mai Anh (CNTT - Fresher QA/Tester & Python cơ bản)",
-        "major_code": "IT2",
-        "gpa": 2.68,
-        "english_tier": 3,
-        "english_cert": "TOEIC 560",
-        "internship_months": 2,
-        "min_expected_salary": 8.0,
-        "preferred_city": "Hà Nội",
-        "current_district": "Cầu Giấy",
-        "max_distance_km": 12.0,
-        "preferred_work_mode": "Hybrid",
-        "career_goal": "Tìm kiếm vị trí Fresher Automation/Manual QA hoặc Thực tập sinh có lộ trình đào tạo bài bản, ít áp lực OT.",
-        "persona_preset": "work_life_balance",
-        "skills": [
-            ("Automated Testing / Selenium", 3),
-            ("SQL & Cơ sở dữ liệu", 3),
-            ("Python", 3),
-            ("HTML5 / CSS3 / Tailwind", 3),
-            ("Tiếng Anh Giao tiếp & Đọc hiểu Tài liệu", 3),
-            ("Giải quyết vấn đề & Tư duy phản biện", 4),
-            ("Làm việc nhóm & Giao tiếp Kỹ thuật", 4),
+            "Phân tích Nghiệp vụ (Business Analysis / UML / BPMN)",
+            "Quản lý Sản phẩm (Product Management / Agile Scrum)",
+            "SQL & Cơ sở dữ liệu",
+            "Power BI / Tableau",
+            "Thuyết trình & Viết báo cáo chuyên nghiệp",
+            "Excel Nâng cao & VBA",
+            "Tiếng Anh Thương mại & Thuyết trình (IELTS 6.5+)",
         ],
     },
 ]
 
 
-def init_database(force_recreate=True):
-    """Khởi tạo CSDL SQLite và nạp toàn bộ dữ liệu mẫu."""
-    if force_recreate and DB_PATH.exists():
-        os.remove(DB_PATH)
+def backup_existing_state(db_path: Path) -> Dict[str, List[Dict[str, Any]]]:
+    """
+    Đọc và sao lưu dữ liệu lịch sử (dss_sessions) và các hồ sơ do người dùng tự tạo (is_sample = 0)
+    trước khi nâng cấp lược đồ trên SQLite cục bộ.
+    """
+    backup: Dict[str, List[Dict[str, Any]]] = {"sessions": [], "custom_students": []}
+    if not db_path.exists():
+        return backup
+
+    try:
+        conn = sqlite3.connect(db_path)
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+
+        cur.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        tables = {r["name"] for r in cur.fetchall()}
+
+        if "dss_sessions" in tables:
+            cur.execute("PRAGMA table_info(dss_sessions)")
+            cols = {r["name"] for r in cur.fetchall()}
+            cur.execute("SELECT * FROM dss_sessions ORDER BY id ASC")
+            for row in cur.fetchall():
+                d = dict(row)
+                if "model_version" not in cols or not d.get("model_version"):
+                    # Phân biệt phiên 6 tiêu chí cũ hay 4 tiêu chí mới dựa trên độ dài vector trọng số
+                    try:
+                        w_len = len(json.loads(d.get("weights_json", "[]")))
+                    except Exception:
+                        w_len = 6
+                    d["model_version"] = "v1_6criteria" if w_len == 6 else "v2_4criteria"
+                backup["sessions"].append(d)
+
+        if "student_profiles" in tables:
+            cur.execute("PRAGMA table_info(student_profiles)")
+            sp_cols = {r["name"] for r in cur.fetchall()}
+            if "is_sample" in sp_cols and "ward_code" in sp_cols:
+                cur.execute("SELECT * FROM student_profiles WHERE is_sample = 0 ORDER BY id ASC")
+                for row in cur.fetchall():
+                    st = dict(row)
+                    cur.execute("SELECT skill_id FROM student_skills WHERE student_id = ?", (st["id"],))
+                    st["skill_ids"] = [r["skill_id"] for r in cur.fetchall()]
+                    backup["custom_students"].append(st)
+
+        conn.close()
+    except Exception as exc:
+        print(f"[Warning] Không thể đọc backup từ DB cũ: {exc}")
+
+    return backup
+
+
+def init_database(preserve_history: bool = True) -> Dict[str, Any]:
+    """Nâng cấp / khởi tạo CSDL SQLite v2.0 và nạp đầy đủ dữ liệu chuẩn 3NF."""
+    backup = backup_existing_state(DB_PATH) if preserve_history else {"sessions": [], "custom_students": []}
 
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
+    cur.execute("PRAGMA foreign_keys = OFF;")
 
     with open(SCHEMA_PATH, "r", encoding="utf-8") as f:
         schema_sql = f.read()
     cur.executescript(schema_sql)
+    cur.execute("PRAGMA foreign_keys = ON;")
 
-    # 1. Insert Majors
-    major_id_map = {}
-    for code, name, faculty, desc in MAJORS:
-        cur.execute(
-            "INSERT INTO majors (code, name, faculty, description) VALUES (?, ?, ?, ?)",
-            (code, name, faculty, desc),
-        )
-        major_id_map[code] = cur.lastrowid
+    # 1. Insert 34 Provinces
+    cur.executemany(
+        """
+        INSERT INTO provinces (code, name, region, is_major_hub, center_lat, center_lng, merged_from)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        PROVINCES_2025,
+    )
 
-    # 2. Insert Skills
-    skill_id_map = {}
-    for name, cat, desc in SKILLS:
+    # 2. Insert Wards (126 Hà Nội + TP.HCM & các tỉnh/thành)
+    cur.executemany(
+        """
+        INSERT INTO wards (code, province_code, name, unit_type, is_urban_core, rep_lat, rep_lng, area_note)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        ALL_WARDS_2025,
+    )
+
+    # 3. Insert Legacy Address Aliases
+    cur.executemany(
+        """
+        INSERT INTO legacy_address_aliases (legacy_keyword, province_code, ward_code, hint_note)
+        VALUES (?, ?, ?, ?)
+        """,
+        LEGACY_ADDRESS_ALIASES,
+    )
+
+    # 4. Insert Majors
+    cur.executemany(
+        """
+        INSERT INTO majors (code, name, school_faculty, domain_group, description)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        MAJORS,
+    )
+
+    # 5. Insert Skills
+    skill_id_by_name: Dict[str, int] = {}
+    for s_name, s_cat, s_desc in SKILLS:
         cur.execute(
             "INSERT INTO skills (name, category, description) VALUES (?, ?, ?)",
-            (name, cat, desc),
+            (s_name, s_cat, s_desc),
         )
-        skill_id_map[name] = cur.lastrowid
+        skill_id_by_name[s_name] = int(cur.lastrowid)
 
-    # 3. Insert Companies
-    company_map = {}
-    for name, short_name, industry, size_tier, rating, district, city, website, desc in COMPANIES:
+    # 6. Insert Companies
+    company_id_by_short: Dict[str, int] = {}
+    for name, short_name, industry, size_tier, rating, website, desc in COMPANIES:
         cur.execute(
             """
-            INSERT INTO companies
-            (name, short_name, industry, size_tier, rating, headquarters_district, city, website, description)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO companies (name, short_name, industry, size_tier, rating, website, description)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
-            (name, short_name, industry, size_tier, rating, district, city, website, desc),
+            (name, short_name, industry, size_tier, rating, website, desc),
         )
-        company_map[short_name] = {
-            "id": cur.lastrowid,
-            "district": district,
-            "city": city,
-        }
+        company_id_by_short[short_name] = int(cur.lastrowid)
 
-    # 4. Insert Criteria
-    for code, name, short_name, ctype, unit, def_w, desc, f_note in CRITERIA:
+    # 7. Insert Offices
+    office_company_map: Dict[str, int] = {}
+    for off_code, comp_short, ward_code, off_name, street, lat, lng in OFFICES:
+        cid = company_id_by_short[comp_short]
+        office_company_map[off_code] = cid
         cur.execute(
             """
-            INSERT INTO criteria
-            (code, name, short_name, type, unit, default_weight, description, formula_note)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO offices (office_code, company_id, ward_code, office_name, street_address, latitude, longitude)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
-            (code, name, short_name, ctype, unit, def_w, desc, f_note),
+            (off_code, cid, ward_code, off_name, street, lat, lng),
         )
 
-    # 5. Insert Jobs & Job Skills
+    # 8. Precompute & Insert Ward-Office Distances (Haversine * 1.25, giữ nguyên độ chính xác số thực trước khi làm tròn)
+    distance_rows: List[Tuple[str, str, float]] = []
+    for w_code, _p_code, _w_name, _u_type, _urb, w_lat, w_lng, _note in ALL_WARDS_2025:
+        for off_code, _c_short, _ow_code, _o_name, _street, o_lat, o_lng in OFFICES:
+            d_km = haversine_road_km(w_lat, w_lng, o_lat, o_lng)
+            for exact_mark in (49.9, 50.0, 50.1):
+                if abs(d_km - exact_mark) < 1e-9:
+                    d_km = exact_mark
+            distance_rows.append((w_code, off_code, d_km))
+
+    cur.executemany(
+        "INSERT INTO ward_office_distances (ward_code, office_code, distance_km) VALUES (?, ?, ?)",
+        distance_rows,
+    )
+
+    # 9. Insert Criteria (4 tiêu chí)
+    cur.executemany(
+        """
+        INSERT INTO criteria (code, sort_order, name, short_name, type, unit, default_weight, description, formula_note)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        CRITERIA,
+    )
+
+    # 10. Insert Jobs & Job Skills
     jobs_catalog = build_jobs_catalog()
-    total_job_skills = 0
+    job_skills_count = 0
     for j in jobs_catalog:
-        comp_info = company_map[j["company_short"]]
-        dist_km = j["district_distance_map"].get(comp_info["district"], 8.5)
+        cid = office_company_map[j["office_code"]]
         cur.execute(
             """
             INSERT INTO jobs (
-                job_code, company_id, target_major_id, title, level,
-                salary_min, salary_max, min_gpa, min_english_tier, min_exp_months,
-                district, city, distance_km_from_center, work_mode,
-                training_score, welfare_score, overtime_pressure_score,
-                slots, description, benefits_summary
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                job_code, company_id, office_code, target_major_code, job_field,
+                title, level, salary_min, salary_max, min_gpa, min_english_tier,
+                min_exp_months, work_mode, slots, description, benefits_summary
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 j["job_code"],
-                comp_info["id"],
-                major_id_map[j["major_code"]],
+                cid,
+                j["office_code"],
+                j["target_major_code"],
+                j["job_field"],
                 j["title"],
                 j["level"],
                 j["salary_min"],
@@ -1211,85 +1156,167 @@ def init_database(force_recreate=True):
                 j["min_gpa"],
                 j["min_english_tier"],
                 j["min_exp_months"],
-                comp_info["district"],
-                comp_info["city"],
-                dist_km,
                 j["work_mode"],
-                j["training_score"],
-                j["welfare_score"],
-                j["overtime_pressure_score"],
                 j["slots"],
                 j["description"],
                 j["benefits_summary"],
             ),
         )
-        job_id = cur.lastrowid
-
-        for s_name, req_lv, imp_w, is_mand in j["skills"]:
-            if j["level"] == "Intern":
-                req_lv = max(1, req_lv - 1)
-            elif j["level"] == "Junior":
-                req_lv = min(5, req_lv + 1)
+        job_id = int(cur.lastrowid)
+        for s_name, weight, is_mand in j["skills"]:
             cur.execute(
-                """
-                INSERT INTO job_skills (job_id, skill_id, required_level, importance_weight, is_mandatory)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (job_id, skill_id_map[s_name], req_lv, imp_w, is_mand),
+                "INSERT INTO job_skills (job_id, skill_id, weight, is_mandatory) VALUES (?, ?, ?, ?)",
+                (job_id, skill_id_by_name[s_name], float(weight), int(is_mand)),
             )
-            total_job_skills += 1
+            job_skills_count += 1
 
-    # 6. Insert Student Profiles & Student Skills
-    total_student_skills = 0
-    for sp in STUDENT_PROFILES:
+    # 11. Insert Sample Students (IDs 1..10 cố định) & Restore Custom Students
+    valid_student_ids = set()
+    student_skills_count = 0
+    for sp in SAMPLE_STUDENTS:
         cur.execute(
             """
             INSERT INTO student_profiles (
-                student_code, full_name, major_id, gpa, english_tier, english_cert,
-                internship_months, min_expected_salary, preferred_city, current_district,
-                max_distance_km, preferred_work_mode, career_goal, persona_preset
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                student_code, full_name, is_sample, major_code, gpa,
+                english_tier, english_cert, internship_months,
+                province_code, ward_code, street_address,
+                min_expected_salary, max_radius_km, preferred_work_mode,
+                career_goal, persona_preset
+            ) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 sp["student_code"],
                 sp["full_name"],
-                major_id_map[sp["major_code"]],
+                sp["major_code"],
                 sp["gpa"],
                 sp["english_tier"],
                 sp["english_cert"],
                 sp["internship_months"],
+                sp["province_code"],
+                sp["ward_code"],
+                sp["street_address"],
                 sp["min_expected_salary"],
-                sp["preferred_city"],
-                sp["current_district"],
-                sp["max_distance_km"],
+                sp["max_radius_km"],
                 sp["preferred_work_mode"],
                 sp["career_goal"],
                 sp["persona_preset"],
             ),
         )
-        st_id = cur.lastrowid
-        for s_name, prof_lv in sp["skills"]:
+        st_id = int(cur.lastrowid)
+        valid_student_ids.add(st_id)
+        for s_name in sp["skills"]:
+            cur.execute(
+                "INSERT INTO student_skills (student_id, skill_id) VALUES (?, ?)",
+                (st_id, skill_id_by_name[s_name]),
+            )
+            student_skills_count += 1
+
+    valid_ward_codes = {w[0] for w in ALL_WARDS_2025}
+    valid_major_codes = {m[0] for m in MAJORS}
+    valid_skill_ids = set(skill_id_by_name.values())
+
+    for custom_st in backup["custom_students"]:
+        if custom_st.get("ward_code") in valid_ward_codes and custom_st.get("major_code") in valid_major_codes:
             cur.execute(
                 """
-                INSERT INTO student_skills (student_id, skill_id, proficiency_level)
-                VALUES (?, ?, ?)
+                INSERT INTO student_profiles (
+                    student_code, full_name, is_sample, major_code, gpa,
+                    english_tier, english_cert, internship_months,
+                    province_code, ward_code, street_address,
+                    min_expected_salary, max_radius_km, preferred_work_mode,
+                    preferred_levels_json, career_goal, persona_preset, updated_at
+                ) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (st_id, skill_id_map[s_name], prof_lv),
+                (
+                    custom_st.get("student_code"),
+                    custom_st["full_name"],
+                    custom_st["major_code"],
+                    custom_st["gpa"],
+                    custom_st["english_tier"],
+                    custom_st.get("english_cert"),
+                    custom_st.get("internship_months", 0),
+                    custom_st.get("province_code", "HN"),
+                    custom_st["ward_code"],
+                    custom_st.get("street_address"),
+                    custom_st.get("min_expected_salary", 10.0),
+                    min(50.0, max(1.0, float(custom_st.get("max_radius_km", 25.0)))),
+                    custom_st.get("preferred_work_mode", "Any"),
+                    custom_st.get("preferred_levels_json", '["Intern","Fresher","Junior","Management Trainee"]'),
+                    custom_st.get("career_goal", ""),
+                    custom_st.get("persona_preset", "default_40_30_20_10"),
+                    custom_st.get("updated_at", ""),
+                ),
             )
-            total_student_skills += 1
+            new_st_id = int(cur.lastrowid)
+            valid_student_ids.add(new_st_id)
+            for sid in custom_st.get("skill_ids", []):
+                if sid in valid_skill_ids:
+                    cur.execute(
+                        "INSERT OR IGNORE INTO student_skills (student_id, skill_id) VALUES (?, ?)",
+                        (new_st_id, sid),
+                    )
+
+    # 12. Restore Historical Consultation Sessions (dss_sessions)
+    restored_sessions = 0
+    for sess in backup["sessions"]:
+        sid = sess.get("student_id")
+        if sid not in valid_student_ids:
+            sid = None
+        cur.execute(
+            """
+            INSERT INTO dss_sessions (
+                id, student_id, student_name, model_version, ahp_matrix_json,
+                weights_json, lambda_max, consistency_index, consistency_ratio,
+                top_results_json, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                sess["id"],
+                sid,
+                sess.get("student_name", "Sinh viên"),
+                sess.get("model_version", "v1_6criteria"),
+                sess.get("ahp_matrix_json", "[]"),
+                sess.get("weights_json", "[]"),
+                float(sess.get("lambda_max", 4.0)),
+                float(sess.get("consistency_index", 0.0)),
+                float(sess.get("consistency_ratio", 0.0)),
+                sess.get("top_results_json", "[]"),
+                sess.get("created_at", ""),
+            ),
+        )
+        restored_sessions += 1
+
+    # Kiểm tra toàn vẹn khóa ngoại ngay sau khi nâng cấp
+    cur.execute("PRAGMA foreign_key_check;")
+    fk_errors = cur.fetchall()
+    if fk_errors:
+        raise RuntimeError(f"Phát hiện lỗi khóa ngoại sau khi khởi tạo CSDL: {fk_errors}")
 
     conn.commit()
 
+    # Truy vấn thử khoảng cách mẫu từ 319 Tây Sơn (Phường Kim Liên) đến FPT Tower Cầu Giấy
+    cur.execute(
+        "SELECT distance_km FROM ward_office_distances WHERE ward_code = 'HN_KIM_LIEN' AND office_code = 'OFF_FPT_CG'"
+    )
+    sample_dist = float(cur.fetchone()["distance_km"])
+
     summary = {
         "database_path": str(DB_PATH),
+        "provinces_count": len(PROVINCES_2025),
+        "wards_count": len(ALL_WARDS_2025),
+        "hanoi_wards_communes_count": sum(1 for w in ALL_WARDS_2025 if w[1] == "HN"),
+        "legacy_aliases_count": len(LEGACY_ADDRESS_ALIASES),
         "majors_count": len(MAJORS),
         "skills_count": len(SKILLS),
         "companies_count": len(COMPANIES),
+        "offices_count": len(OFFICES),
+        "ward_office_distances_count": len(distance_rows),
         "criteria_count": len(CRITERIA),
         "jobs_count": len(jobs_catalog),
-        "job_skills_relations": total_job_skills,
-        "student_profiles_count": len(STUDENT_PROFILES),
-        "student_skills_relations": total_student_skills,
+        "job_skills_count": job_skills_count,
+        "sample_students_count": len(SAMPLE_STUDENTS),
+        "restored_sessions_count": restored_sessions,
+        "sample_kim_lien_to_fpt_cg_km": round(sample_dist, 4),
     }
 
     with open(SEED_EXPORT_JSON, "w", encoding="utf-8") as f:
@@ -1300,8 +1327,7 @@ def init_database(force_recreate=True):
 
 
 if __name__ == "__main__":
-    stats = init_database(force_recreate=True)
-    print("=== KHỞI TẠO CƠ SỞ DỮ LIỆU DSS THÀNH CÔNG ===")
+    stats = init_database(preserve_history=True)
+    print("=== NÂNG CẤP & KHỞI TẠO CSDL HUST CareerDSS v2.0 THÀNH CÔNG ===")
     for k, v in stats.items():
         print(f" - {k}: {v}")
-

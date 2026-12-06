@@ -1,24 +1,38 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HUST CareerDSS — Hệ Trợ Giúp Quyết Định Tìm Việc Làm Cho Sinh Viên Tốt Nghiệp</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#F2F2F7" />
+  <title>HUST CareerDSS — Hệ Trợ Giúp Quyết Định Tìm Việc Làm</title>
+  <script>
+    try {
+      if (localStorage.getItem("hust_career_dss_ios_theme") === "dark") {
+        document.documentElement.dataset.theme = "dark";
+        document.querySelector('meta[name="theme-color"]').content = "#000000";
+      }
+    } catch {
+      // The initial theme remains available when storage is restricted.
+    }
+  </script>
   <link rel="stylesheet" href="src/styles.css" />
 </head>
 <body>
   <div id="dss-app-root">
-    <div style="padding: 48px; text-align: center; font-family: sans-serif; color: #334155;">
-      Đang khởi tạo Hệ Trợ Giúp Quyết Định (AHP - TOPSIS)...
+    <div class="ios-boot-screen">
+      <div class="ios-boot-card" role="status">
+        <div class="ios-boot-logo">HUST</div>
+        <h2>CareerDSS</h2>
+        <p>Đang tải dữ liệu việc làm…</p>
+      </div>
     </div>
   </div>
 
-  <!-- Dữ liệu Snapshot xuất trực tiếp từ SQLite (dss_job_matching.db) -->
+  <!-- Dữ liệu Snapshot xuất đồng bộ từ SQLite (dss_job_matching.db) -->
   <script src="src/data/db_snapshot.js"></script>
-  <!-- Bộ giải Mô hình Toán học AHP + TOPSIS + Skill Matching + What-If -->
+  <!-- Bộ giải Mô hình Toán học AHP 4x4 + TOPSIS + SAW + What-If -->
   <script src="src/dss_client_engine.js"></script>
-  <!-- Giao diện Trợ giúp Quyết định Tương tác -->
+  <!-- Giao diện iOS Bento Widgets 6 Trang -->
   <script src="src/app.js"></script>
 </body>
 </html>
-
