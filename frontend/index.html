@@ -12,19 +12,84 @@
         document.querySelector('meta[name="theme-color"]').content = "#000000";
       }
     } catch {
-      // The initial theme remains available when storage is restricted.
+      // Keep default light theme when storage is restricted.
     }
   </script>
-  <link rel="stylesheet" href="src/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="src/styles.css?v=20261209b" />
 </head>
 <body>
   <div id="dss-app-root">
-    <div class="ios-boot-screen">
-      <div class="ios-boot-card" role="status">
-        <div class="ios-boot-logo">HUST</div>
-        <h2>CareerDSS</h2>
-        <p>Đang tải dữ liệu việc làm…</p>
-      </div>
+    <!-- Apple Bento Skeleton Shimmer Boot Shell -->
+    <div class="ab-shell" role="status" aria-live="polite" aria-label="Đang tải dữ liệu HUST CareerDSS">
+      <header class="ab-topbar">
+        <div class="ab-topbar-inner">
+          <div class="ab-brand">
+            <span class="ab-brand-mark" aria-hidden="true">H</span>
+            <span class="ab-brand-name">CareerDSS</span>
+          </div>
+          <div class="ab-skel ab-skel-pill skel-nav-bar" aria-hidden="true"></div>
+          <div class="ab-top-actions" aria-hidden="true">
+            <div class="ab-skel ab-skel-pill" style="width:142px; height:32px;"></div>
+            <div class="ab-skel ab-skel-circle" style="width:34px; height:34px;"></div>
+            <div class="ab-skel ab-skel-circle" style="width:34px; height:34px;"></div>
+          </div>
+        </div>
+      </header>
+
+      <main class="ab-main">
+        <div class="ab-page-head">
+          <div class="ab-skel ab-skel-line" style="width:168px; height:32px; border-radius:12px;"></div>
+          <div class="ab-skel ab-skel-pill" style="width:92px; height:28px;"></div>
+        </div>
+
+        <div class="ab-grid ab-grid-overview">
+          <div class="ab-card ab-card-hero md-span-6 lg-span-7 skel-stack">
+            <div style="display:flex; justify-content:space-between; gap:12px;">
+              <div class="ab-skel ab-skel-line" style="width:140px; height:22px;"></div>
+              <div class="ab-skel ab-skel-pill" style="width:96px; height:24px;"></div>
+            </div>
+            <div class="ab-skel ab-skel-line" style="width:58%; height:30px;"></div>
+            <div class="ab-skel ab-skel-line" style="width:42%; height:16px;"></div>
+            <div class="ov-mini-stats" style="margin-top:6px;">
+              <div class="ab-skel ab-skel-box" style="height:66px;"></div>
+              <div class="ab-skel ab-skel-box" style="height:66px;"></div>
+              <div class="ab-skel ab-skel-box" style="height:66px;"></div>
+            </div>
+          </div>
+
+          <div class="ab-card ab-card-hero md-span-6 lg-span-5 skel-stack">
+            <div style="display:flex; justify-content:space-between; gap:12px;">
+              <div class="ab-skel ab-skel-line" style="width:120px; height:22px;"></div>
+              <div class="ab-skel ab-skel-pill" style="width:110px; height:24px;"></div>
+            </div>
+            <div class="ov-cond-grid">
+              <div class="ab-skel ab-skel-box" style="height:76px;"></div>
+              <div class="ab-skel ab-skel-box" style="height:76px;"></div>
+              <div class="ab-skel ab-skel-box" style="height:76px;"></div>
+              <div class="ab-skel ab-skel-box" style="height:76px;"></div>
+            </div>
+          </div>
+
+          <div class="ab-card ab-card-hero md-span-6 lg-span-12 skel-stack">
+            <div style="display:flex; justify-content:space-between; gap:12px;">
+              <div class="ab-skel ab-skel-line" style="width:200px; height:22px;"></div>
+              <div class="ab-skel ab-skel-pill" style="width:118px; height:28px;"></div>
+            </div>
+            <div class="ov-top3-grid">
+              <div class="ab-skel ab-skel-box" style="height:142px;"></div>
+              <div class="ab-skel ab-skel-box" style="height:142px;"></div>
+              <div class="ab-skel ab-skel-box" style="height:142px;"></div>
+            </div>
+          </div>
+        </div>
+        <span class="sr-only">Đang tải dữ liệu việc làm HUST CareerDSS…</span>
+      </main>
     </div>
   </div>
 
@@ -32,7 +97,7 @@
   <script src="src/data/db_snapshot.js"></script>
   <!-- Bộ giải Mô hình Toán học AHP 4x4 + TOPSIS + SAW + What-If -->
   <script src="src/dss_client_engine.js"></script>
-  <!-- Giao diện iOS Bento Widgets 6 Trang -->
-  <script src="src/app.js"></script>
+  <!-- Giao diện Apple Bento 6 Màn hình (Stitch Design System + Motion Polish) -->
+  <script src="src/app.js?v=20261209b"></script>
 </body>
 </html>
