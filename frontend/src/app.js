@@ -1,8 +1,7 @@
 /**
- * HUST CareerDSS v2.0 — Giao diện iOS Bento Widgets (6 Trang Chuyên biệt)
- * - Chế độ Sáng (Apple Daylight #F2F2F7) & Tối (iOS Dark Mode #1C1C1E)
- * - 4 Màu ngữ nghĩa cố định: C1 Kỹ năng (Blue), C2 Lương (Green), C3 Khoảng cách (Orange), C4 Hồ sơ (Indigo)
- * - 6 Trang độc lập: Tổng quan, Hồ sơ & Kỹ năng, Cân chỉnh AHP, Gợi ý Việc làm, Phòng Lab What-If, Chi tiết Toán học
+ * HUST CareerDSS v2.0 — Giao diện Apple Bento (6 Màn hình)
+ * - Thiết kế đồng bộ từ Stitch UI Design System Template (Light Mode & Dark Mode)
+ * - 100% logic tính toán thật (AHP 4x4, TOPSIS, SAW, What-If) & kết nối SQLite API
  */
 
 (function () {
@@ -13,31 +12,88 @@
   const AHP_RATIOS = [9, 8, 7, 6, 5, 4, 3.5, 3, 2.5, 2, 1.5, 4 / 3];
 
   const ENGLISH_TIERS = [
-    { tier: 1, label: "Bậc 1 — A1 (Cơ bản)" },
-    { tier: 2, label: "Bậc 2 — A2 (TOEIC ~400)" },
-    { tier: 3, label: "Bậc 3 — B1 (TOEIC 500–600 / Chuẩn đầu ra)" },
-    { tier: 4, label: "Bậc 4 — B2 (TOEIC 650–780 / IELTS 6.0)" },
-    { tier: 5, label: "Bậc 5 — C1 (TOEIC 800+ / IELTS 7.0+)" },
-    { tier: 6, label: "Bậc 6 — C2 (IELTS 8.0+ / Thành thạo)" },
+    { tier: 1, short: "Bậc 1 (A1)", label: "Bậc 1 — A1 (Cơ bản)" },
+    { tier: 2, short: "Bậc 2 (A2)", label: "Bậc 2 — A2 (TOEIC ~400)" },
+    { tier: 3, short: "Bậc 3 (B1)", label: "Bậc 3 — B1 (TOEIC 500–600 / Chuẩn đầu ra)" },
+    { tier: 4, short: "Bậc 4 (B2)", label: "Bậc 4 — B2 (TOEIC 650–780 / IELTS 6.0–6.5)" },
+    { tier: 5, short: "Bậc 5 (C1)", label: "Bậc 5 — C1 (TOEIC 800+ / IELTS 7.0+)" },
+    { tier: 6, short: "Bậc 6 (C2)", label: "Bậc 6 — C2 (IELTS 8.0+ / Thành thạo)" },
   ];
 
   const ALL_LEVELS = ["Intern", "Fresher", "Junior", "Management Trainee"];
 
-  const CRIT_META = {
-    C1: { tone: "tone-c1", dot: "var(--c1-color)", hex: "#007AFF", icon: "⚡", short: "Kỹ năng" },
-    C2: { tone: "tone-c2", dot: "var(--c2-color)", hex: "#34C759", icon: "💰", short: "Lương" },
-    C3: { tone: "tone-c3", dot: "var(--c3-color)", hex: "#FF9500", icon: "📍", short: "Khoảng cách" },
-    C4: { tone: "tone-c4", dot: "var(--c4-color)", hex: "#5856D6", icon: "🎓", short: "Hồ sơ" },
+  const WORK_MODE_LABELS = {
+    Any: "Tất cả",
+    Onsite: "Onsite",
+    Hybrid: "Hybrid",
+    Remote: "Remote",
   };
+
+  const PAGE_HASH = {
+    overview: "#/tong-quan",
+    profile: "#/ho-so",
+    ahp: "#/trong-so",
+    jobs: "#/goi-y",
+    whatif: "#/what-if",
+    math: "#/toan-hoc",
+  };
+
+  const HASH_TO_PAGE = {
+    "#/tong-quan": "overview",
+    "#/ho-so": "profile",
+    "#/ho-so/moi": "profile",
+    "#/trong-so": "ahp",
+    "#/goi-y": "jobs",
+    "#/what-if": "whatif",
+    "#/toan-hoc": "math",
+  };
+
+  const CRIT_META = {
+    C1: { fill: "fill-crimson", txt: "txt-crimson", hexLight: "#C81E2B", hexDark: "#FF5C67", short: "Kỹ năng" },
+    C2: { fill: "fill-green", txt: "txt-green", hexLight: "#1B6B2E", hexDark: "#38D36D", short: "Lương" },
+    C3: { fill: "fill-blue", txt: "txt-blue", hexLight: "#0055B8", hexDark: "#58A6FF", short: "Đi lại" },
+    C4: { fill: "fill-amber", txt: "txt-amber", hexLight: "#B25000", hexDark: "#FFB340", short: "Hồ sơ" },
+  };
+
+  // Crisp inline SVG icons (Apple / Material Outlined style — works 100% offline)
+  const ICONS = {
+    grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>',
+    person: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>',
+    tune: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><circle cx="9" cy="6" r="2" fill="currentColor"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="15" cy="12" r="2" fill="currentColor"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>',
+    work: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/></svg>',
+    science: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5.2 8.7A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-3.3L14 9V3"/><path d="M7.5 15h9"/></svg>',
+    functions: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 5H7l6 7-6 7h11"/></svg>',
+    add: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>',
+    filter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="10" y1="18" x2="14" y2="18"/></svg>',
+    award: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M8.5 13.5 7 21l5-2.5L17 21l-1.5-7.5"/></svg>',
+    block: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="5.7" y1="5.7" x2="18.3" y2="18.3"/></svg>',
+    trending: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
+    badge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16a3 3 0 0 1 5 0"/><line x1="14" y1="10" x2="18" y2="10"/><line x1="14" y1="14" x2="18" y2="14"/></svg>',
+    location: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 1 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.2"/></svg>',
+    checklist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 7 2 2 4-4"/><line x1="13" y1="7" x2="20" y2="7"/><path d="m4 17 2 2 4-4"/><line x1="13" y1="17" x2="20" y2="17"/></svg>',
+    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>',
+    alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 2.6 17.3A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.7L13.7 3.9a2 2 0 0 0-3.4 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><circle cx="12" cy="16.5" r="0.8" fill="currentColor"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.5" y2="16.5"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>',
+  };
+
+  function icon(name, sizeClass = "ab-icon-md") {
+    return `<span class="ab-icon ${sizeClass}" aria-hidden="true">${ICONS[name] || ""}</span>`;
+  }
 
   const state = {
     theme: "light",
     apiConnected: false,
     snapshot: window.DSS_DB_SNAPSHOT || null,
     localCustomProfiles: [],
-    activePage: "overview", // overview | profile | ahp | jobs | whatif | math
+    activePage: "overview",
     isCreatingNew: false,
     saveStatusMessage: "",
+    saveStatusTone: "green",
+    nameValidationError: "",
+    lastClearedSkillIds: null,
     selectedProfileKey: "sample:1",
     student: null,
     constraints: {
@@ -48,21 +104,39 @@
       allow_soft_mismatch: false,
     },
     legacyQuery: "",
-    openSheet: null,
+    openSheet: null, // "overview-profile" | "overview-job" | "rejected" | "job"
+    closingSheet: false,
+    sheetJobId: null,
     sheetOpener: null,
     savingProfile: false,
     activeSkillCategory: "ALL",
     skillSearchText: "",
     activeAhpPreset: "default_40_30_20_10",
     ahpMatrix: null,
+    ahpNormOpen: false,
     dssResult: null,
     selectedJobId: null,
+    overviewQuickWhatIf: false,
+    overviewQuickPreview: null,
+    overviewQuickSkills: [],
     whatIfAddedSkillIds: new Set(),
     whatIfEnglishTier: null,
     whatIfInternMonths: null,
     whatIfResult: null,
+    mathExpandedCols: true,
+    shellMounted: false,
+    lastRenderedPage: null,
+    lastRenderedSheetKey: null,
+    pageEnterTimer: null,
   };
 
+  function prefersReducedMotion() {
+    return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  // =========================================================================
+  // UTILITIES & VIETNAMESE FORMATTERS
+  // =========================================================================
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj));
   }
@@ -75,12 +149,60 @@
       .replace(/"/g, "&quot;");
   }
 
-  function getInitials(name) {
-    const clean = String(name || "SV").split("(")[0].trim();
-    const parts = clean.split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return "SV";
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  function fmtVi(value, minFrac = 0, maxFrac = minFrac) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "—";
+    try {
+      return new Intl.NumberFormat("vi-VN", {
+        minimumFractionDigits: minFrac,
+        maximumFractionDigits: maxFrac,
+      }).format(n);
+    } catch {
+      return n.toFixed(maxFrac).replace(".", ",");
+    }
+  }
+
+  function getEnglishShort(tier) {
+    const item = ENGLISH_TIERS.find((e) => e.tier === Number(tier));
+    return item ? item.short : `Bậc ${tier}`;
+  }
+
+  function getShortProfileLabel(profile, sampleIndexMap) {
+    const cleanName = String(profile.full_name || "Sinh viên").split("(")[0].trim();
+    const parts = cleanName.split(/\s+/).filter(Boolean);
+    const shortName = parts.length >= 2 ? parts.slice(-2).join(" ") : cleanName;
+    if (Number(profile.is_sample) === 1) {
+      const idx = sampleIndexMap.get(profile._key) || profile.id || 1;
+      return `Mẫu #${idx} · ${shortName}`;
+    }
+    return `[${profile.major_code}] ${shortName}`;
+  }
+
+  function getProfileBadgeText(stu) {
+    if (state.isCreatingNew) return "Bản nháp mới";
+    if (Number(stu.is_sample) === 1) {
+      const samples = getAllAvailableProfiles().filter((p) => Number(p.is_sample) === 1);
+      const idx = samples.findIndex((p) => p._key === state.selectedProfileKey);
+      return `Mẫu #${idx >= 0 ? idx + 1 : 1}`;
+    }
+    return "Hồ sơ của bạn";
+  }
+
+  function syncUrlHash(page, replace = false) {
+    let targetHash = PAGE_HASH[page] || "#/tong-quan";
+    if (page === "profile" && state.isCreatingNew) targetHash = "#/ho-so/moi";
+    if (location.hash === targetHash) return;
+    try {
+      if (replace) history.replaceState(null, "", targetHash);
+      else history.pushState(null, "", targetHash);
+    } catch {
+      // Ignore history restrictions in sandboxed file:// contexts.
+    }
+  }
+
+  function readPageFromHash() {
+    const raw = (location.hash || "").toLowerCase();
+    return HASH_TO_PAGE[raw] || null;
   }
 
   function applyTheme(theme) {
@@ -92,7 +214,7 @@
     }
     try {
       localStorage.setItem(THEME_STORAGE_KEY, state.theme);
-    } catch (e) {
+    } catch {
       // ignore
     }
   }
@@ -108,7 +230,7 @@
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) state.localCustomProfiles = parsed;
       }
-    } catch (e) {
+    } catch {
       state.localCustomProfiles = [];
     }
   }
@@ -122,8 +244,8 @@
     if (state.apiConnected) {
       return dbProfiles.map((p) =>
         Object.assign({}, p, {
-          _key: p.is_sample ? `sample:${p.id}` : `db:${p.id}`,
-          _source: p.is_sample ? "sample" : "db",
+          _key: Number(p.is_sample) === 1 ? `sample:${p.id}` : `db:${p.id}`,
+          _source: Number(p.is_sample) === 1 ? "sample" : "db",
         })
       );
     }
@@ -139,6 +261,9 @@
   async function checkBackendAndInit() {
     loadSavedPreferences();
 
+    const hashPage = readPageFromHash();
+    if (hashPage) state.activePage = hashPage;
+
     if (location.protocol !== "file:") {
       try {
         const [bootResp, jobsResp] = await Promise.all([
@@ -151,23 +276,45 @@
           state.apiConnected = true;
         }
       } catch {
-        // Use the bundled catalog if the local server is unavailable.
+        // Fallback silently to bundled snapshot.
       }
     }
 
     const profiles = getAllAvailableProfiles();
     const defaultProfile = profiles.find((p) => p._key === "sample:1") || profiles[0];
     if (!defaultProfile) {
-      document.getElementById("dss-app-root").textContent = "Không tải được dữ liệu hồ sơ. Hãy tải lại trang.";
+      document.getElementById("dss-app-root").innerHTML = `
+        <div class="boot-screen">
+          <div class="boot-card">
+            <div class="boot-mark">H</div>
+            <h1 class="boot-title">Không tải được dữ liệu hồ sơ</h1>
+            <p class="boot-subtitle">Hãy tải lại trang hoặc kiểm tra máy chủ cục bộ.</p>
+            <button type="button" class="ab-btn ab-btn-crimson" style="margin-top:16px;" onclick="location.reload()">Tải lại trang</button>
+          </div>
+        </div>
+      `;
       return;
     }
 
-    applyProfileToState(defaultProfile);
+    applyProfileToState(defaultProfile, true);
+
+    window.addEventListener("hashchange", () => {
+      const next = readPageFromHash();
+      if (next && next !== state.activePage) {
+        syncFormInputsIntoState();
+        state.activePage = next;
+        window.scrollTo(0, 0);
+        refreshDSS();
+      }
+    });
   }
 
-  function applyProfileToState(prof) {
+  function applyProfileToState(prof, isInitial = false) {
     state.isCreatingNew = false;
     state.saveStatusMessage = "";
+    state.nameValidationError = "";
+    state.lastClearedSkillIds = null;
+    state.overviewQuickWhatIf = false;
     state.selectedProfileKey = prof._key;
     state.student = clone(prof);
     state.legacyQuery = "";
@@ -201,12 +348,16 @@
     state.whatIfAddedSkillIds = new Set();
     state.whatIfEnglishTier = null;
     state.whatIfInternMonths = null;
+    syncUrlHash(state.activePage, isInitial);
     refreshDSS();
   }
 
   function openEmptyCreateProfileForm() {
     state.isCreatingNew = true;
     state.saveStatusMessage = "";
+    state.nameValidationError = "";
+    state.lastClearedSkillIds = null;
+    state.overviewQuickWhatIf = false;
     state.selectedProfileKey = "new";
     state.activePage = "profile";
     state.legacyQuery = "";
@@ -229,7 +380,7 @@
       english_tier: 3,
       english_cert: "",
       internship_months: 3,
-      province_code: "HN", // Mặc định Thành phố Hà Nội
+      province_code: "HN",
       ward_code: defaultWard.code,
       street_address: "",
       min_expected_salary: 10.0,
@@ -254,6 +405,7 @@
     state.whatIfEnglishTier = null;
     state.whatIfInternMonths = null;
 
+    syncUrlHash("profile");
     refreshDSS();
     document.getElementById("inp-student-name")?.focus();
   }
@@ -283,11 +435,12 @@
     syncFormInputsIntoState();
     const trimmedName = String(state.student.full_name || "").trim();
     if (!trimmedName) {
-      alert("Vui lòng nhập Họ và tên sinh viên trước khi lưu hồ sơ.");
-      const nameEl = document.getElementById("inp-student-name");
-      if (nameEl) nameEl.focus();
+      state.nameValidationError = "Vui lòng nhập Họ và tên sinh viên trước khi lưu hồ sơ.";
+      renderApp();
+      document.getElementById("inp-student-name")?.focus();
       return;
     }
+    state.nameValidationError = "";
 
     const copyingSample = Number(state.student.is_sample) === 1;
     const original = state.snapshot.student_profiles.find((p) => p.id === state.student.id);
@@ -341,7 +494,10 @@
         ];
         state.student = { ...savedStu, _source: "db" };
         state.selectedProfileKey = `db:${savedStu.id}`;
-        state.saveStatusMessage = `Đã lưu hồ sơ ${savedStu.full_name} vào SQLite.`;
+        state.saveStatusTone = "green";
+        state.saveStatusMessage = copyingSample
+          ? `Đã lưu hồ sơ bản sao "${savedStu.full_name}" vào SQLite.`
+          : `Đã lưu hồ sơ "${savedStu.full_name}" vào SQLite.`;
       } else {
         const localId = state.student.local_id || `LP_${Date.now()}`;
         const record = { ...payloadToSave, local_id: localId, is_sample: 0, _source: "local" };
@@ -351,11 +507,12 @@
           saveLocalProfiles();
         } catch {
           state.localCustomProfiles = previousProfiles;
-          throw new Error("Trình duyệt không cho phép lưu hồ sơ.");
+          throw new Error("Trình duyệt không cho phép lưu hồ sơ cục bộ.");
         }
         state.student = clone(record);
         state.selectedProfileKey = `local:${localId}`;
-        state.saveStatusMessage = `Đã lưu hồ sơ ${record.full_name} trong trình duyệt.`;
+        state.saveStatusTone = "green";
+        state.saveStatusMessage = `Đã lưu hồ sơ "${record.full_name}" trong trình duyệt này.`;
       }
       state.isCreatingNew = false;
       recomputeDSS();
@@ -368,12 +525,21 @@
             body: JSON.stringify({ student_id: state.student.id, ahp_matrix, ahp_preset, constraints }),
           });
           if (!session.ok) throw new Error();
+          state.saveStatusMessage += " Đã ghi nhận phiên tư vấn.";
         } catch {
-          state.saveStatusMessage += " Phiên phân tích chưa được ghi vào lịch sử.";
+          state.saveStatusTone = "amber";
+          state.saveStatusMessage += " Chưa ghi được phiên tư vấn vào lịch sử.";
         }
+      } else if (state.apiConnected && !state.dssResult.ahp.is_consistent) {
+        state.saveStatusTone = "amber";
+        state.saveStatusMessage += " CR đang ≥ 10%, hãy cân chỉnh trọng số AHP trước khi xem gợi ý.";
       }
+      state.activePage = "ahp";
+      syncUrlHash("ahp", true);
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     } catch (error) {
-      alert(error.message);
+      state.saveStatusTone = "crimson";
+      state.saveStatusMessage = error.message || "Không thể lưu hồ sơ.";
     } finally {
       state.savingProfile = false;
       renderApp();
@@ -392,15 +558,79 @@
     };
   }
 
+  function getDisplayStudentName(fullName) {
+    const raw = String(fullName || "Sinh viên").trim();
+    const clean = raw.split("(")[0].trim();
+    return clean || raw;
+  }
+
+  function findBestQuickWhatIfBundle(baseRes, basePayload) {
+    const roadmap = baseRes.skill_gap_roadmap || [];
+    if (roadmap.length === 0) return { skills: [], preview: null };
+
+    // Collect candidate skill bundles from jobs rejected ONLY due to missing_mandatory_skills (1..3 missing skills)
+    const studentSkillSet = new Set((baseRes.student.skill_ids || []).map(Number));
+    const rejectedOnlySkillJobs = (baseRes.filter_report.rejected_jobs_sample || [])
+      .filter((rj) => rj.reason_codes.length === 1 && rj.reason_codes[0] === "missing_mandatory_skills")
+      .map((rj) => state.snapshot.jobs.find((j) => j.id === rj.job_id))
+      .filter(Boolean);
+
+    const bundleCounts = new Map();
+    for (const job of rejectedOnlySkillJobs) {
+      const missingMand = (job.required_skills || [])
+        .filter((js) => Number(js.is_mandatory) === 1 && !studentSkillSet.has(Number(js.skill_id)))
+        .map((js) => ({ skill_id: Number(js.skill_id), skill_name: js.skill_name }));
+      if (missingMand.length > 0 && missingMand.length <= 3) {
+        missingMand.sort((a, b) => a.skill_id - b.skill_id);
+        const key = missingMand.map((s) => s.skill_id).join(",");
+        const entry = bundleCounts.get(key) || { skills: missingMand, hits: 0 };
+        entry.hits += 1;
+        bundleCounts.set(key, entry);
+      }
+    }
+
+    // Evaluate top candidate bundles (plus roadmap top-3 fallback) using the real engine
+    const candidates = [...bundleCounts.values()]
+      .sort((a, b) => b.hits - a.hits)
+      .slice(0, 6)
+      .map((b) => b.skills);
+    candidates.push(roadmap.slice(0, 3).map((s) => ({ skill_id: Number(s.skill_id), skill_name: s.skill_name })));
+
+    let bestSkills = candidates[candidates.length - 1];
+    let bestPreview = null;
+    for (const candSkills of candidates) {
+      const ids = candSkills.map((s) => s.skill_id);
+      const preview = window.DSSClientEngine.runWhatIfLocal(state.snapshot, {
+        ...basePayload,
+        added_skill_ids: ids,
+      });
+      if (
+        !bestPreview ||
+        preview.newly_eligible_count > bestPreview.newly_eligible_count ||
+        (preview.newly_eligible_count === bestPreview.newly_eligible_count && candSkills.length < bestSkills.length)
+      ) {
+        bestPreview = preview;
+        bestSkills = candSkills;
+      }
+    }
+
+    return { skills: bestSkills, preview: bestPreview };
+  }
+
   function recomputeDSS() {
-    // The recommendation API writes a history record. Form edits and previews
-    // use the bundled engine, with the live catalog when the server is connected.
-    state.dssResult = window.DSSClientEngine.runPipelineLocal(state.snapshot, decisionPayload(), true);
+    const payload = decisionPayload();
+    state.dssResult = window.DSSClientEngine.runPipelineLocal(state.snapshot, payload, true);
 
     const ranked = state.dssResult.ranked_jobs;
     if (!ranked.some((job) => job.id === state.selectedJobId)) {
       state.selectedJobId = ranked[0]?.id ?? null;
     }
+
+    // Compute highest-impact Quick What-If bundle (up to 3 skills) for Overview card
+    const quick = findBestQuickWhatIfBundle(state.dssResult, payload);
+    state.overviewQuickSkills = quick.skills;
+    state.overviewQuickPreview = quick.preview;
+
     recomputeWhatIf();
   }
 
@@ -410,11 +640,11 @@
   }
 
   function recomputeWhatIf() {
-    const selected = new Set(state.student.skill_ids.map(Number));
-    const roadmapIds = new Set(state.dssResult.skill_gap_roadmap.map((skill) => Number(skill.skill_id)));
-    state.whatIfAddedSkillIds = new Set([...state.whatIfAddedSkillIds].filter(
-      (id) => roadmapIds.has(id) && !selected.has(id)
-    ));
+    const selected = new Set((state.student.skill_ids || []).map(Number));
+    const roadmapIds = new Set((state.dssResult.skill_gap_roadmap || []).map((skill) => Number(skill.skill_id)));
+    state.whatIfAddedSkillIds = new Set(
+      [...state.whatIfAddedSkillIds].filter((id) => roadmapIds.has(id) && !selected.has(id))
+    );
     state.whatIfResult = window.DSSClientEngine.runWhatIfLocal(state.snapshot, {
       ...decisionPayload(),
       added_skill_ids: Array.from(state.whatIfAddedSkillIds),
@@ -423,79 +653,62 @@
     });
   }
 
-  // =========================================================================
-  // SVG WIDGET VISUALS (iOS Activity Rings, C* Ring, CR Gauge, 4-Color Radar)
-  // =========================================================================
-  function buildActivityRingsSVG(skillRatio, jobRatio, gpaRatio) {
-    const rings = [
-      { r: 58, ratio: Math.min(1, Math.max(0, skillRatio)), color: "var(--c1-color)" },
-      { r: 44, ratio: Math.min(1, Math.max(0, jobRatio)), color: "var(--c2-color)" },
-      { r: 30, ratio: Math.min(1, Math.max(0, gpaRatio)), color: "var(--c4-color)" },
-    ];
-    const trackStroke = state.theme === "dark" ? "rgba(255,255,255,0.1)" : "rgba(15,23,42,0.07)";
+  function navigateToPage(page) {
+    syncFormInputsIntoState();
+    state.activePage = page;
+    syncUrlHash(page);
+    window.scrollTo(0, 0);
+    refreshDSS();
+  }
 
+  // =========================================================================
+  // SVG VISUALS: CONCENTRIC ACTIVITY RINGS, SPARKLINE, RADAR
+  // =========================================================================
+  function buildOverviewRingsSVG(jobRatio, gpaRatio, skillRatio) {
+    const rings = [
+      { r: 42, ratio: Math.min(1, Math.max(0, jobRatio)), color: "var(--crimson)" },
+      { r: 31, ratio: Math.min(1, Math.max(0, gpaRatio)), color: "var(--green-ring)" },
+      { r: 20, ratio: Math.min(1, Math.max(0, skillRatio)), color: "var(--blue-ring)" },
+    ];
     return `
-      <svg width="144" height="144" viewBox="0 0 144 144" aria-hidden="true">
-        <g transform="rotate(-90 72 72)">
+      <div class="ov-rings-box" aria-hidden="true">
+        <svg viewBox="0 0 100 100" class="ov-rings-svg">
           ${rings
             .map((rg) => {
               const circ = 2 * Math.PI * rg.r;
               const offset = circ * (1 - rg.ratio);
               return `
-                <circle cx="72" cy="72" r="${rg.r}" fill="none" stroke="${trackStroke}" stroke-width="10" />
-                ${rg.ratio > 0 ? `<circle cx="72" cy="72" r="${rg.r}" fill="none" stroke="${rg.color}" stroke-width="10"
-                  stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" />` : ""}
+                <circle cx="50" cy="50" r="${rg.r}" fill="none" stroke="var(--ring-track)" stroke-width="8" />
+                ${
+                  rg.ratio > 0
+                    ? `<circle cx="50" cy="50" r="${rg.r}" fill="none" stroke="${rg.color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" />`
+                    : ""
+                }
               `;
             })
             .join("")}
-        </g>
-      </svg>
-    `;
-  }
-
-  function buildMiniScoreRingSVG(cStar) {
-    const pct = Math.round(Number(cStar) * 100);
-    const r = 21;
-    const circ = 2 * Math.PI * r;
-    const offset = circ * (1 - Math.min(1, Math.max(0, Number(cStar))));
-    const color = pct >= 75 ? "#34C759" : pct >= 50 ? "#007AFF" : "#FF9500";
-    const track = state.theme === "dark" ? "rgba(255,255,255,0.12)" : "rgba(15,23,42,0.08)";
-
-    return `
-      <div class="job-cstar-ring-wrap" title="Độ gần lý tưởng C* = ${Number(cStar).toFixed(4)}">
-        <svg width="54" height="54" viewBox="0 0 54 54">
-          <circle cx="27" cy="27" r="${r}" fill="none" stroke="${track}" stroke-width="5" />
-          <circle cx="27" cy="27" r="${r}" fill="none" stroke="${color}" stroke-width="5"
-            stroke-linecap="round" transform="rotate(-90 27 27)"
-            stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" />
-          <text x="27" y="28" text-anchor="middle" dominant-baseline="middle"
-            font-size="11.5" font-weight="800" fill="currentColor">${pct}%</text>
         </svg>
-        <span style="font-size:10.5px; color:var(--ios-text-muted); font-weight:700;">C* ${Number(cStar).toFixed(3)}</span>
       </div>
     `;
   }
 
-  function buildCRGaugeSVG(cr, isConsistent) {
-    const clampedPct = Math.min(100, Math.max(0, (cr / 0.2) * 100)); // 0.10 nằm ngay chính giữa vòng cung (50%)
-    const r = 56;
-    const halfCirc = Math.PI * r;
-    const offset = halfCirc * (1 - clampedPct / 100);
-    const color = isConsistent ? "#10B981" : "#FF3B30";
-    const track = state.theme === "dark" ? "rgba(255,255,255,0.12)" : "rgba(15,23,42,0.08)";
-
+  function buildSparklineSVG(baselineCount, simulatedCount, totalJobs) {
+    const maxRef = Math.max(1, totalJobs * 0.45, simulatedCount, baselineCount);
+    const yEnd = Math.max(6, Math.min(40, 42 - (Math.max(baselineCount, simulatedCount) / maxRef) * 34));
+    const yMid = Math.max(12, Math.min(42, 42 - (baselineCount / maxRef) * 28));
+    const yStart = Math.min(42, yMid + 10);
     return `
-      <div style="display:flex; flex-direction:column; align-items:center; margin:4px 0 10px;">
-        <svg width="160" height="96" viewBox="0 0 160 96">
-          <path d="M 24 82 A 56 56 0 0 1 136 82" fill="none" stroke="${track}" stroke-width="12" stroke-linecap="round" />
-          <path d="M 24 82 A 56 56 0 0 1 136 82" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round"
-            stroke-dasharray="${halfCirc.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" />
-          <text x="80" y="64" text-anchor="middle" font-size="20" font-weight="800" fill="${color}">
-            ${(cr * 100).toFixed(1)}%
-          </text>
-          <text x="80" y="83" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ios-text-muted)">
-            Ngưỡng CR &lt; 10%
-          </text>
+      <div class="ov-spark-wrap">
+        <svg viewBox="0 0 240 48" width="100%" height="100%" style="overflow:visible;" aria-hidden="true">
+          <defs>
+            <linearGradient id="abSparkGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="var(--green-ring)" stop-opacity="0.20" />
+              <stop offset="100%" stop-color="var(--green-ring)" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M0 ${yStart.toFixed(1)} C45 ${(yStart - 3).toFixed(1)}, 80 ${(yMid + 2).toFixed(1)}, 125 ${yMid.toFixed(1)} C165 ${(yMid - 4).toFixed(1)}, 205 ${(yEnd + 3).toFixed(1)}, 240 ${yEnd.toFixed(1)} L240 48 L0 48 Z" fill="url(#abSparkGrad)" />
+          <path d="M0 ${yStart.toFixed(1)} C45 ${(yStart - 3).toFixed(1)}, 80 ${(yMid + 2).toFixed(1)}, 125 ${yMid.toFixed(1)} C165 ${(yMid - 4).toFixed(1)}, 205 ${(yEnd + 3).toFixed(1)}, 240 ${yEnd.toFixed(1)}" fill="none" stroke="var(--green-ring)" stroke-width="2.5" stroke-linecap="round" />
+          <circle cx="240" cy="${yEnd.toFixed(1)}" r="4" fill="var(--green-ring)" />
         </svg>
       </div>
     `;
@@ -504,15 +717,16 @@
   function buildRadar4ChartSVG(selectedJob, top1Job) {
     if (!selectedJob) return "";
     const width = 340;
-    const height = 250;
+    const height = 240;
     const cx = width / 2;
     const cy = height / 2 + 2;
-    const radius = 84;
+    const radius = 82;
+    const isDark = state.theme === "dark";
     const axesMeta = [
-      { label: "C1 Kỹ năng", color: "#007AFF" },
-      { label: "C2 Lương", color: "#34C759" },
-      { label: "C3 Đi lại", color: "#FF9500" },
-      { label: "C4 Hồ sơ", color: "#5856D6" },
+      { label: "C1 Kỹ năng", color: isDark ? CRIT_META.C1.hexDark : CRIT_META.C1.hexLight },
+      { label: "C2 Lương", color: isDark ? CRIT_META.C2.hexDark : CRIT_META.C2.hexLight },
+      { label: "C3 Đi lại", color: isDark ? CRIT_META.C3.hexDark : CRIT_META.C3.hexLight },
+      { label: "C4 Hồ sơ", color: isDark ? CRIT_META.C4.hexDark : CRIT_META.C4.hexLight },
     ];
 
     function norm4(job) {
@@ -528,298 +742,656 @@
 
     const selVals = norm4(selectedJob);
     const topVals = top1Job ? norm4(top1Job) : selVals;
-    const strokeGrid = state.theme === "dark" ? "rgba(255,255,255,0.14)" : "#CBD5E1";
+    const selStroke = axesMeta[0].color;
+    const topStroke = axesMeta[1].color;
 
     function getPt(idx, ratio) {
       const angle = (Math.PI * 2 * idx) / 4 - Math.PI / 2;
-      const x = cx + radius * ratio * Math.cos(angle);
-      const y = cy + radius * ratio * Math.sin(angle);
-      return [x, y];
+      return [cx + radius * ratio * Math.cos(angle), cy + radius * ratio * Math.sin(angle)];
     }
 
     let grids = "";
     [0.33, 0.66, 1.0].forEach((lv) => {
-      const pts = [0, 1, 2, 3]
-        .map((i) => getPt(i, lv).map((n) => n.toFixed(1)).join(","))
-        .join(" ");
-      grids += `<polygon points="${pts}" fill="none" stroke="${strokeGrid}" stroke-width="1" stroke-dasharray="${
-        lv === 1.0 ? "none" : "3,3"
-      }" />`;
+      const pts = [0, 1, 2, 3].map((i) => getPt(i, lv).map((n) => n.toFixed(1)).join(",")).join(" ");
+      grids += `<polygon points="${pts}" fill="none" stroke="var(--radar-grid)" stroke-width="1" stroke-dasharray="${lv === 1.0 ? "none" : "3,3"}" />`;
     });
 
     let axes = "";
     let lbls = "";
     const anchors = ["middle", "start", "middle", "end"];
-    const offsets = [
-      [0, -13],
-      [10, 0],
-      [0, 15],
-      [-10, 0],
-    ];
+    const offsets = [[0, -13], [10, 0], [0, 15], [-10, 0]];
     for (let i = 0; i < 4; i++) {
       const [ex, ey] = getPt(i, 1.0);
-      axes += `<line x1="${cx}" y1="${cy}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${strokeGrid}" stroke-width="1" />`;
+      axes += `<line x1="${cx}" y1="${cy}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="var(--radar-grid)" stroke-width="1" />`;
       const [lx, ly] = getPt(i, 1.08);
-      lbls += `<text x="${(lx + offsets[i][0]).toFixed(1)}" y="${(ly + offsets[i][1]).toFixed(
-        1
-      )}" text-anchor="${anchors[i]}" dominant-baseline="middle" font-size="11.5" font-weight="800" fill="${
-        axesMeta[i].color
-      }">${axesMeta[i].label}</text>`;
+      lbls += `<text x="${(lx + offsets[i][0]).toFixed(1)}" y="${(ly + offsets[i][1]).toFixed(1)}" text-anchor="${anchors[i]}" dominant-baseline="middle" font-size="11" font-weight="700" fill="${axesMeta[i].color}">${axesMeta[i].label}</text>`;
     }
 
-    const topPoly = [0, 1, 2, 3]
-      .map((i) => getPt(i, topVals[i]).map((n) => n.toFixed(1)).join(","))
-      .join(" ");
+    const topPoly = [0, 1, 2, 3].map((i) => getPt(i, topVals[i]).map((n) => n.toFixed(1)).join(",")).join(" ");
     const selPts = [0, 1, 2, 3].map((i) => getPt(i, selVals[i]));
     const selPoly = selPts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ");
     const dots = selPts
-      .map(
-        (p, i) =>
-          `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4.5" fill="${axesMeta[i].color}" stroke="#fff" stroke-width="1.5" />`
-      )
+      .map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="4" fill="${axesMeta[i].color}" stroke="var(--bg-card)" stroke-width="1.5" />`)
       .join("");
 
     return `
-      <svg viewBox="0 0 ${width} ${height}" width="100%" height="240">
-        ${grids}
-        ${axes}
-        <polygon points="${topPoly}" fill="rgba(16, 185, 129, 0.12)" stroke="#10B981" stroke-width="1.8" stroke-dasharray="4,3" />
-        <polygon points="${selPoly}" fill="rgba(0, 122, 255, 0.20)" stroke="#007AFF" stroke-width="2.5" />
-        ${dots}
-        ${lbls}
-      </svg>
-      <div style="display:flex; justify-content:center; gap:16px; font-size:11.5px; color:var(--ios-text-sec);">
-        <span><strong style="color:#007AFF;">●</strong> Đang xem (#${selectedJob.topsis.rank})</span>
-        <span><strong style="color:#10B981;">◌</strong> Dẫn đầu (#1 ${top1Job ? escapeHtml(top1Job.company_short) : ""})</span>
+      <div class="ab-radar-box">
+        <svg viewBox="0 0 ${width} ${height}" width="100%" height="225" role="img" aria-label="Biểu đồ Radar so sánh 4 tiêu chí">
+          ${grids}
+          ${axes}
+          <polygon points="${topPoly}" fill="${isDark ? "rgba(56,211,109,0.12)" : "rgba(27,107,46,0.10)"}" stroke="${topStroke}" stroke-width="1.8" stroke-dasharray="4,3" />
+          <polygon points="${selPoly}" fill="${isDark ? "rgba(255,92,103,0.20)" : "rgba(200,30,43,0.16)"}" stroke="${selStroke}" stroke-width="2.4" />
+          ${dots}
+          ${lbls}
+        </svg>
+        <div class="ab-radar-legend">
+          <span><strong class="txt-crimson">●</strong> Đang xem (#${selectedJob.topsis.rank})</span>
+          <span><strong class="txt-green">◌</strong> Dẫn đầu (#1 ${top1Job ? escapeHtml(top1Job.company_short) : ""})</span>
+        </div>
       </div>
     `;
   }
 
   // =========================================================================
-  // TRANG 1: TỔNG QUAN BENTO (OVERVIEW)
+  // SCREEN 1: TỔNG QUAN (APPLE BENTO — STITCH 01_overview.html)
   // =========================================================================
+  function getRejectionGroups(fr) {
+    const rc = fr.reason_counts || {};
+    const radius = (rc.over_50km_not_remote || 0) + (rc.exceeds_user_radius || 0);
+    const salary = rc.below_min_salary || 0;
+    const skills = rc.missing_mandatory_skills || 0;
+    const other =
+      (rc.below_min_gpa || 0) +
+      (rc.below_min_english || 0) +
+      (rc.below_min_experience || 0) +
+      (rc.work_mode_mismatch || 0) +
+      (rc.level_mismatch || 0);
+    const sum = Math.max(1, radius + salary + skills + other);
+    return {
+      items: [
+        { key: "radius", label: "Bán kính", count: radius, pct: (radius / sum) * 100, dot: "dot-blue", fill: "fill-blue" },
+        { key: "salary", label: "Lương", count: salary, pct: (salary / sum) * 100, dot: "dot-amber", fill: "fill-amber" },
+        { key: "skills", label: "Kỹ năng", count: skills, pct: (skills / sum) * 100, dot: "dot-crimson", fill: "fill-crimson" },
+        { key: "other", label: "GPA/KN", count: other, pct: (other / sum) * 100, dot: "dot-muted", fill: "fill-muted" },
+      ],
+    };
+  }
+
   function renderOverviewPage() {
     const res = state.dssResult;
     const stu = res.student;
     const fr = res.filter_report;
     const ahp = res.ahp;
-    const top3 = ahp.is_consistent ? res.ranked_jobs.slice(0, 3) : [];
+    const totalSkills = (state.snapshot.skills || []).length;
     const skillCount = (stu.skill_ids || []).length;
+    const quickWif = state.overviewQuickPreview || {
+      baseline_eligible_count: fr.eligible_count,
+      simulated_eligible_count: fr.eligible_count,
+      newly_eligible_count: 0,
+    };
+    const top3Skills = (res.skill_gap_roadmap || []).slice(0, 3);
+    const quickSkills = state.overviewQuickSkills && state.overviewQuickSkills.length > 0 ? state.overviewQuickSkills : top3Skills;
+    const activeQuick = state.overviewQuickWhatIf && quickSkills.length > 0 && ahp.is_consistent;
+    const displayJobsCount = activeQuick ? quickWif.simulated_eligible_count : fr.eligible_count;
+    const top3Jobs = ahp.is_consistent ? (res.ranked_jobs || []).slice(0, 3) : [];
+    const rejGroups = getRejectionGroups(fr);
+    const jobsLabel = fr.allow_soft_mismatch
+      ? "Tin đang xét"
+      : activeQuick
+      ? "Tin (What-If)"
+      : "Tin đạt";
+
+    const maxSkillImpact = Math.max(
+      1,
+      ...top3Skills.map((sk) => (sk.unlocks_mandatory_jobs || 0) + (sk.boosts_optional_jobs || 0))
+    );
+
+    const metaParts = [];
+    if (stu.student_code) metaParts.push(`MSSV ${stu.student_code}`);
+    if (stu.full_address) metaParts.push(stu.full_address);
 
     return `
-      <div class="stage-top-bar">
-        <div>
-          <div class="stage-eyebrow">Không gian Trợ giúp Quyết định</div>
-          <h2 class="stage-title">Tổng quan Hồ sơ & Gợi ý</h2>
-          <p class="stage-subtitle">Tóm tắt năng lực hiện tại, trọng số ưu tiên 4 tiêu chí và các vị trí phù hợp nhất dành cho bạn.</p>
-        </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button type="button" class="ios-btn ios-btn-secondary btn-goto-page" data-page="profile">
-            ✏️ Chỉnh sửa hồ sơ
-          </button>
-          <button type="button" class="ios-btn ios-btn-primary btn-goto-page" data-page="jobs">
-            Xem tất cả ${fr.eligible_count} việc làm →
-          </button>
-        </div>
+      <div class="ab-page-head">
+        <h1 class="ab-page-title">Tổng quan</h1>
+        <span class="ab-status-pill" title="${state.apiConnected ? "Đang kết nối máy chủ SQLite cục bộ" : "Đang dùng dữ liệu tích hợp trên trình duyệt"}">
+          <span class="ab-dot ${state.apiConnected ? "dot-green" : "dot-amber"}" aria-hidden="true"></span>
+          <span>${state.apiConnected ? "SQLite" : "Trình duyệt"}</span>
+        </span>
       </div>
 
-      <div class="bento-grid">
-        <!-- Widget 1: Thẻ Định danh Sinh viên -->
-        <div class="bento-widget col-7">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c1">👤</span>
-                Thẻ Hồ sơ Sinh viên Tốt nghiệp
-              </div>
-              <div class="widget-desc">Thông tin học vấn và vị trí cư trú theo địa giới hành chính 2025</div>
+      <div class="ab-grid ab-grid-overview">
+        <!-- PRIORITY 1: Hồ sơ sinh viên + Tên ngành + GPA + Activity Rings (7 cols) -->
+        <button id="card-overview-profile" type="button" class="ab-card ab-card-hero ab-card-interactive ov-profile-card md-span-6 lg-span-7 ab-stagger" style="--stagger-i:0;">
+          <div class="ab-card-head" style="width:100%;">
+            <div class="ab-card-title-group">
+              <span class="ab-card-icon icon-crimson">${icon("person")}</span>
+              <span class="ab-card-title">Hồ sơ sinh viên</span>
             </div>
-            <span class="ios-pill ${Number(stu.is_sample) === 1 ? "pill-neutral" : "pill-success"}">
-              ${Number(stu.is_sample) === 1 ? "Hồ sơ mẫu" : "Hồ sơ của bạn"}
-            </span>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:16px; padding:14px 16px; background:var(--ios-inset); border-radius:18px; margin-bottom:14px;">
-            <div class="sb-avatar" style="width:54px; height:54px; font-size:18px;">
-              ${escapeHtml(getInitials(stu.full_name))}
-            </div>
-            <div style="min-width:0; flex:1;">
-              <div style="font-size:17px; font-weight:800;">${escapeHtml(stu.full_name)}</div>
-              <div style="font-size:13px; color:var(--ios-text-sec); margin-top:2px;">
-                <strong>[${escapeHtml(stu.major_code)}]</strong> ${escapeHtml(stu.major_name)}
-              </div>
-              <div style="font-size:12.5px; color:var(--ios-text-muted); margin-top:3px;">
-                📍 ${escapeHtml(stu.full_address)}
-              </div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span class="ab-pill ${Number(stu.is_sample) === 1 ? "pill-crimson-solid" : "pill-green-soft"}">
+                ${escapeHtml(getProfileBadgeText(stu))}
+              </span>
+              <span class="ab-pill pill-neutral">Chi tiết →</span>
             </div>
           </div>
 
-          <div class="crit-bento-pills">
-            <div class="crit-pill-box tone-c4">
-              <div class="cp-label">Điểm GPA</div>
-              <div class="cp-val">${Number(stu.gpa).toFixed(2)} / 4.0</div>
-            </div>
-            <div class="crit-pill-box tone-c1">
-              <div class="cp-label">Ngoại ngữ</div>
-              <div class="cp-val">Bậc ${stu.english_tier}/6</div>
-            </div>
-            <div class="crit-pill-box tone-c2">
-              <div class="cp-label">Kinh nghiệm</div>
-              <div class="cp-val">${stu.internship_months} tháng</div>
-            </div>
-            <div class="crit-pill-box tone-c3">
-              <div class="cp-label">Bán kính chọn</div>
-              <div class="cp-val">≤ ${fr.max_radius_km} km</div>
-            </div>
-          </div>
-        </div>
+          <div class="ov-profile-body" style="width:100%;">
+            <div style="flex:1; min-width:0;">
+              <div class="ov-student-name">${escapeHtml(getDisplayStudentName(stu.full_name))}</div>
+              <div class="ov-student-major">${escapeHtml(stu.major_code)} · ${escapeHtml(stu.major_name || "Chưa chọn ngành")}</div>
+              <div class="ov-student-meta">${escapeHtml(metaParts.join(" · "))}</div>
 
-        <!-- Widget 2: Vòng tròn Chỉ số iOS Activity Rings -->
-        <div class="bento-widget col-5">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c2">◎</span>
-                Chỉ số Đáp ứng Hiện tại
+              <div class="ov-mini-stats">
+                <div class="ov-mini-stat">
+                  <div class="ov-mini-stat-label">GPA (thang 4)</div>
+                  <div class="ov-mini-stat-val txt-green">${fmtVi(stu.gpa, 2)}</div>
+                </div>
+                <div class="ov-mini-stat">
+                  <div class="ov-mini-stat-label">Kỹ năng</div>
+                  <div class="ov-mini-stat-val txt-ink">${skillCount}/${totalSkills}</div>
+                </div>
+                <div class="ov-mini-stat">
+                  <div class="ov-mini-stat-label">${jobsLabel}</div>
+                  <div class="ov-mini-stat-val ${activeQuick ? "txt-green" : "txt-crimson"}">${displayJobsCount}/${fr.total_jobs}</div>
+                </div>
               </div>
-              <div class="widget-desc">Tương quan kỹ năng, cơ hội phù hợp và học lực</div>
             </div>
-          </div>
 
-          <div style="display:flex; align-items:center; justify-content:space-around; gap:16px; flex-wrap:wrap;">
-            ${buildActivityRingsSVG(
-              skillCount / Math.max(1, state.snapshot.skills.length),
-              fr.eligible_count / Math.max(1, fr.total_jobs),
-              Number(stu.gpa) / 4.0
+            ${buildOverviewRingsSVG(
+              displayJobsCount / Math.max(1, fr.total_jobs),
+              Number(stu.gpa) / 4.0,
+              skillCount / Math.max(1, totalSkills)
             )}
-            <div style="display:flex; flex-direction:column; gap:10px; flex:1; min-width:165px;">
-              <div>
-                <div style="font-size:11.5px; color:var(--ios-text-muted); font-weight:700;">
-                  <span class="dot-c" style="background:#007AFF;"></span>KỸ NĂNG ĐÃ TÍCH
-                </div>
-                <div style="font-size:18px; font-weight:800;">${skillCount} <span style="font-size:12.5px; font-weight:600; color:var(--ios-text-muted);">/ ${state.snapshot.skills.length} kỹ năng</span></div>
-              </div>
-              <div>
-                <div style="font-size:11.5px; color:var(--ios-text-muted); font-weight:700;">
-                  <span class="dot-c" style="background:#34C759;"></span>${fr.allow_soft_mismatch ? "TIN ĐANG XÉT" : "VIỆC ĐỦ ĐIỀU KIỆN"}
-                </div>
-                <div style="font-size:18px; font-weight:800;">${fr.eligible_count} <span style="font-size:12.5px; font-weight:600; color:var(--ios-text-muted);">/ ${fr.total_jobs} tin</span></div>
-              </div>
-              <div>
-                <div style="font-size:11.5px; color:var(--ios-text-muted); font-weight:700;">
-                  <span class="dot-c" style="background:#5856D6;"></span>GPA
-                </div>
-                <div style="font-size:18px; font-weight:800; color:var(--ios-success);">
-                  ${Number(stu.gpa).toFixed(2)} <span style="font-size:12.5px; font-weight:600; color:var(--ios-text-muted);">/ 4,00</span>
-                </div>
-              </div>
+          </div>
+        </button>
+
+        <!-- PRIORITY 2: Điều kiện lọc (5 cols) -->
+        <button type="button" class="ab-card ab-card-hero ab-card-interactive ov-cond-card md-span-6 lg-span-5 btn-goto-page ab-stagger" style="--stagger-i:1;" data-page="profile">
+          <div class="ab-card-head" style="width:100%;">
+            <div class="ab-card-title-group">
+              <span class="ab-card-icon icon-blue">${icon("filter")}</span>
+              <span class="ab-card-title">Điều kiện lọc</span>
+            </div>
+            <span class="ab-pill pill-ink">Hình thức: ${escapeHtml(WORK_MODE_LABELS[fr.preferred_work_mode] || fr.preferred_work_mode)}</span>
+          </div>
+
+          <div class="ov-cond-grid" style="width:100%;">
+            <div class="ov-cond-tile">
+              <div class="ov-cond-label">Lương sàn</div>
+              <div class="ov-cond-val">≥ ${fmtVi(fr.min_expected_salary, 1)} tr</div>
+            </div>
+            <div class="ov-cond-tile">
+              <div class="ov-cond-label">Bán kính</div>
+              <div class="ov-cond-val">≤ ${fmtVi(fr.max_radius_km, 0, 1)} km</div>
+            </div>
+            <div class="ov-cond-tile">
+              <div class="ov-cond-label">Ngoại ngữ</div>
+              <div class="ov-cond-val">${escapeHtml(getEnglishShort(stu.english_tier))}</div>
+            </div>
+            <div class="ov-cond-tile">
+              <div class="ov-cond-label">Thực tập</div>
+              <div class="ov-cond-val">${stu.internship_months} tháng</div>
             </div>
           </div>
-        </div>
+        </button>
 
-        <!-- Widget 3: Trọng số 4 Tiêu chí -->
-        <div class="bento-widget col-5">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c4">⚖️</span>
-                Trọng số AHP 4 Tiêu chí
-              </div>
-              <div class="widget-desc">Độ nhất quán CR = ${(ahp.cr * 100).toFixed(1)}% (${ahp.is_consistent ? "Hợp lệ" : "Cần chỉnh"})</div>
+        <!-- PRIORITY 3: Top 3 gợi ý phù hợp nhất (12 cols) -->
+        <section class="ab-card ab-card-hero ov-top3-card md-span-6 lg-span-12 ab-stagger" style="--stagger-i:2;">
+          <div class="ab-card-head">
+            <div class="ab-card-title-group">
+              <span class="ab-card-icon icon-crimson">${icon("award")}</span>
+              <span class="ab-card-title ab-card-title-lg">Top 3 gợi ý phù hợp nhất</span>
+              ${fr.allow_soft_mismatch ? '<span class="ab-pill ab-pill-xs pill-amber-soft">Xem mở rộng</span>' : ""}
             </div>
-            <button type="button" class="ios-btn ios-btn-tinted ios-btn-sm btn-goto-page" data-page="ahp">
-              Cân chỉnh
-            </button>
-          </div>
-
-          <div class="weight-segmented-bar">
-            <div class="w-seg-c1" style="width:${(ahp.weights[0] * 100).toFixed(1)}%;"></div>
-            <div class="w-seg-c2" style="width:${(ahp.weights[1] * 100).toFixed(1)}%;"></div>
-            <div class="w-seg-c3" style="width:${(ahp.weights[2] * 100).toFixed(1)}%;"></div>
-            <div class="w-seg-c4" style="width:${(ahp.weights[3] * 100).toFixed(1)}%;"></div>
-          </div>
-
-          <div class="weight-legend-grid">
-            ${res.criteria
-              .map((c, idx) => {
-                const m = CRIT_META[c.code];
-                return `
-                <div class="weight-legend-item">
-                  <span><span class="dot-c" style="background:${m.dot};"></span>${c.code} ${escapeHtml(c.short_name)}</span>
-                  <strong>${(ahp.weights[idx] * 100).toFixed(0)}%</strong>
-                </div>
-              `;
-              })
-              .join("")}
-          </div>
-        </div>
-
-        <!-- Widget 4: Spotlight Top 3 Việc làm -->
-        <div class="bento-widget col-7">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c3">🏆</span>
-                Top 3 Việc làm Phù hợp Nhất Hiện tại
-              </div>
-              <div class="widget-desc">Chạm vào một công việc để mở trang phân tích đa chiều chi tiết</div>
-            </div>
-            <button type="button" class="ios-btn ios-btn-tinted ios-btn-sm btn-goto-page" data-page="jobs">
-              Tất cả (${fr.eligible_count})
+            <button type="button" class="ab-btn ab-btn-crimson ab-btn-sm btn-goto-page" data-page="jobs" ${ahp.is_consistent ? "" : "disabled"}>
+              Xem tất cả ${fr.eligible_count} →
             </button>
           </div>
 
           ${
-            !ahp.is_consistent ? renderAhpWarning()
-              : top3.length === 0
+            !ahp.is_consistent
+              ? renderAhpInlineAlert()
+              : top3Jobs.length === 0
               ? `
-              <div style="padding:22px; background:var(--ios-inset); border-radius:16px; text-align:center; color:var(--ios-text-sec);">
-                Hiện có <strong>0 việc làm</strong> thỏa mãn đồng thời mọi điều kiện lọc. Hãy tích thêm kỹ năng hoặc thử phòng Lab What-If!
-              </div>
-            `
+                <div class="ab-subcard ab-empty-card">
+                  <div style="font-weight:700; font-size:15px;">Hiện có 0 việc làm thỏa mãn đồng thời mọi điều kiện lọc</div>
+                  <p class="ab-page-sub" style="max-width:540px;">Bạn có thể tích thêm kỹ năng đang có, mở rộng bán kính hoặc thử mô phỏng trong Phòng Lab What-If.</p>
+                  <div class="ab-page-actions" style="margin-top:6px;">
+                    <button type="button" class="ab-btn ab-btn-crimson ab-btn-sm btn-goto-page" data-page="profile">Chỉnh Hồ sơ &amp; Kỹ năng</button>
+                    <button type="button" class="ab-btn ab-btn-surface ab-btn-sm btn-goto-page" data-page="whatif">Mở Phòng Lab What-If</button>
+                  </div>
+                </div>
+              `
               : `
-              <div style="display:flex; flex-direction:column; gap:10px;">
-                ${top3
-                  .map((job) => {
-                    const cv = job.evaluation.criteria_values;
-                    const dist = job.evaluation.distance_info;
-                    return `
-                    <div class="ios-field btn-spotlight-job" data-job-id="${job.id}" role="button" tabindex="0" aria-label="Xem chi tiết ${escapeHtml(job.title)}"
-                      style="flex-direction:row; align-items:center; justify-content:space-between; gap:12px; cursor:pointer; padding:12px 15px;">
-                      <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-                        <div class="job-rank-badge top-${job.topsis.rank}">#${job.topsis.rank}</div>
-                        <div style="min-width:0;">
-                          <div style="font-weight:700; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                            ${escapeHtml(job.title)}
+                <div class="ov-top3-grid">
+                  ${top3Jobs
+                    .map((job) => {
+                      const rk = job.topsis.rank;
+                      const cv = job.evaluation.criteria_values;
+                      const dist = job.evaluation.distance_info;
+                      const isRemote = job.work_mode === "Remote";
+                      const distColor = isRemote ? "txt-green" : cv.C3 <= 12 ? "txt-amber" : "txt-blue";
+                      const distDot = isRemote ? "dot-green" : cv.C3 <= 12 ? "dot-amber" : "dot-blue";
+                      const distText = isRemote ? "Remote" : `${fmtVi(dist.office_distance_km_display, 1, 2)} km`;
+                      return `
+                        <button type="button" class="ov-job-tile ${rk === 1 ? "rank-1" : ""} btn-overview-job" data-job-id="${job.id}">
+                          <div class="ov-job-tile-top">
+                            <span class="ab-pill ${rk === 1 ? "pill-crimson-solid" : "pill-white"} mono">#${rk} TOPSIS</span>
+                            <span class="mono ${rk === 1 ? "txt-crimson" : "txt-ink"}" style="font-size:15px; font-weight:700;">C* ${fmtVi(job.topsis.c_star, 4)}</span>
                           </div>
-                          <div style="font-size:12px; color:var(--ios-text-sec); margin-top:2px;">
-                            <strong>${escapeHtml(job.company_short)}</strong> • ${escapeHtml(job.office_name)} (${job.work_mode})
-                            • 📍 ${dist.office_distance_km_display} km <span class="est-badge">Ước tính</span>
+                          <div>
+                            <div class="ov-job-tile-title">${escapeHtml(job.title)}</div>
+                            <div class="ov-job-tile-org">${escapeHtml(job.company_short)} · ${escapeHtml(job.office_name)}</div>
+                            ${job.soft_warnings && job.soft_warnings.length ? '<span class="ab-pill ab-pill-xs pill-amber-soft" style="margin-top:6px;">Thiếu yêu cầu tuyển dụng</span>' : ""}
                           </div>
-                        </div>
-                      </div>
-                      <div style="text-align:right; flex-shrink:0;">
-                        <div style="font-weight:800; font-size:15px; color:var(--c1-color);">C* ${job.topsis.c_star.toFixed(3)}</div>
-                        <div style="font-size:11.5px; color:var(--c2-text); font-weight:700;">TB ${cv.C2} tr/tháng</div>
-                      </div>
-                    </div>
-                  `;
-                  })
-                  .join("")}
-              </div>
-            `
+                          <div class="ov-job-tile-foot mono">
+                            <span class="txt-ink" style="font-weight:700;">${fmtVi(cv.C2, 2)} tr</span>
+                            <span class="txt-ink" style="font-size:12px; font-weight:600;">Kỹ năng ${fmtVi(cv.C1, 1)}%</span>
+                            <span class="${distColor}" style="display:inline-flex; align-items:center; gap:5px; font-family:var(--font-sans); font-size:12px; font-weight:600;">
+                              <span class="ab-dot ${distDot}"></span>${distText}
+                            </span>
+                          </div>
+                        </button>
+                      `;
+                    })
+                    .join("")}
+                </div>
+              `
           }
+        </section>
+
+        <!-- SECONDARY ZONE DIVIDER -->
+        <div class="ov-sec-divider md-span-6 lg-span-12">
+          <div class="ab-section-kicker">Phân tích &amp; Công cụ bổ sung</div>
         </div>
+
+        <!-- SECONDARY 1: Tin phù hợp + Sparkline (4 cols) -->
+        <div class="ab-card ab-card-quiet ov-sec-card md-span-3 lg-span-4 ab-stagger" style="--stagger-i:3;">
+          <div class="ab-card-head">
+            <div class="ab-card-title-group" style="gap:7px;">
+              <span class="txt-green">${icon("work", "ab-icon-sm")}</span>
+              <span class="ab-section-kicker">${fr.allow_soft_mismatch ? "Tin đang xét" : "Tin phù hợp"}</span>
+            </div>
+            ${
+              quickWif.newly_eligible_count > 0
+                ? `<span class="ab-pill ab-pill-xs pill-green-soft mono">+${quickWif.newly_eligible_count} What-If</span>`
+                : `<span class="ab-pill ab-pill-xs pill-neutral mono">Ổn định</span>`
+            }
+          </div>
+
+          <div class="ov-big-metric">
+            <span class="ov-big-num ${activeQuick ? "txt-green" : "txt-ink"}">${displayJobsCount}</span>
+            <span class="mono txt-muted" style="font-size:12.5px;">/ ${fr.total_jobs}</span>
+          </div>
+
+          ${buildSparklineSVG(fr.eligible_count, quickWif.simulated_eligible_count, fr.total_jobs)}
+        </div>
+
+        <!-- SECONDARY 2: Trọng số AHP + CR (4 cols) -->
+        <button type="button" class="ab-card ab-card-quiet ab-card-interactive ov-sec-card md-span-3 lg-span-4 btn-goto-page ab-stagger" style="--stagger-i:4;" data-page="ahp">
+          <div class="ab-card-head" style="width:100%;">
+            <div class="ab-card-title-group" style="gap:7px;">
+              <span class="txt-blue">${icon("tune", "ab-icon-sm")}</span>
+              <span class="ab-section-kicker">Trọng số AHP</span>
+            </div>
+            <span class="ab-pill ab-pill-xs ${ahp.is_consistent ? "pill-green-soft" : "pill-crimson-soft"} mono">
+              CR ${fmtVi(ahp.cr * 100, 1)}%
+            </span>
+          </div>
+
+          <div class="ab-bar-list" style="width:100%;">
+            ${res.criteria
+              .map((c, idx) => {
+                const m = CRIT_META[c.code];
+                const pct = Math.round(ahp.weights[idx] * 100);
+                return `
+                  <div class="ab-bar-row">
+                    <span class="ab-bar-label">${escapeHtml(m.short)}</span>
+                    <div class="ab-bar-track">
+                      <div class="ab-bar-fill ${m.fill}" style="width:${(ahp.weights[idx] * 100).toFixed(1)}%;"></div>
+                    </div>
+                    <span class="ab-bar-val">${pct}%</span>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        </button>
+
+        <!-- SECONDARY 3: Thử What-If nhanh (4 cols) -->
+        <section class="ab-card ab-card-quiet ov-sec-card md-span-6 lg-span-4 ab-stagger" style="--stagger-i:5;">
+          <div class="ab-card-head">
+            <div class="ab-card-title-group" style="gap:7px;">
+              <span class="txt-green">${icon("science", "ab-icon-sm")}</span>
+              <span class="ab-section-kicker">Thử What-If</span>
+            </div>
+            <button
+              id="ov-whatif-toggle"
+              type="button"
+              role="switch"
+              aria-checked="${activeQuick}"
+              aria-label="Bật xem trước mô phỏng What-If với bộ kỹ năng gợi ý"
+              class="ab-switch"
+              ${quickSkills.length === 0 || !ahp.is_consistent ? "disabled" : ""}
+            >
+              <span class="ab-switch-knob"></span>
+            </button>
+          </div>
+
+          <div class="ov-big-metric">
+            <span class="mono" style="font-size:24px; font-weight:700; letter-spacing:-0.02em;">
+              ${fr.eligible_count} → ${quickWif.simulated_eligible_count}
+            </span>
+            <span class="ab-pill ab-pill-xs ${quickWif.newly_eligible_count > 0 ? "pill-green-soft" : "pill-neutral"} mono">
+              ${quickWif.newly_eligible_count > 0 ? `+${quickWif.newly_eligible_count} tin` : "0 tin mới"}
+            </span>
+          </div>
+
+          <div class="ab-chip-row">
+            ${
+              quickSkills.length > 0
+                ? quickSkills.map((sk) => `<span class="ab-chip-static">+ ${escapeHtml(sk.skill_name)}</span>`).join("")
+                : `<span class="ab-page-sub">Chưa có kỹ năng thiếu trong phạm vi lọc</span>`
+            }
+          </div>
+        </section>
+
+        <!-- SECONDARY 4: Tin bị loại Breakdown (6 cols) -->
+        <button id="card-overview-rejected" type="button" class="ab-card ab-card-quiet ab-card-interactive ov-sec-card md-span-3 lg-span-6 ab-stagger" style="--stagger-i:6;">
+          <div class="ab-card-head" style="width:100%;">
+            <div class="ab-card-title-group" style="gap:7px;">
+              <span class="txt-amber">${icon("block", "ab-icon-sm")}</span>
+              <span class="ab-section-kicker">Tin bị loại</span>
+            </div>
+            <span class="ab-pill ab-pill-xs pill-ink mono">${fr.rejected_count} / ${fr.total_jobs}</span>
+          </div>
+
+          <div class="ov-rej-bar" aria-hidden="true">
+            ${
+              fr.rejected_count > 0
+                ? rejGroups.items
+                    .filter((it) => it.count > 0)
+                    .map((it) => `<div class="${it.fill}" style="width:${it.pct.toFixed(1)}%;" title="${it.label}: ${it.count} lượt"></div>`)
+                    .join("")
+                : `<div class="fill-green" style="width:100%;"></div>`
+            }
+          </div>
+
+          <div class="ov-rej-legend" style="width:100%;">
+            ${rejGroups.items
+              .map(
+                (it) => `
+                <div class="ov-rej-legend-item">
+                  <span class="ov-rej-legend-name"><span class="ab-dot ${it.dot}"></span>${it.label}</span>
+                  <span class="mono" style="font-weight:600;">${it.count}</span>
+                </div>
+              `
+              )
+              .join("")}
+          </div>
+        </button>
+
+        <!-- SECONDARY 5: Top 3 Kỹ năng gợi ý (6 cols) -->
+        <button type="button" class="ab-card ab-card-quiet ab-card-interactive ov-sec-card md-span-3 lg-span-6 btn-goto-page ab-stagger" style="--stagger-i:7;" data-page="whatif">
+          <div class="ab-card-head" style="width:100%;">
+            <div class="ab-card-title-group" style="gap:7px;">
+              <span class="txt-blue">${icon("trending", "ab-icon-sm")}</span>
+              <span class="ab-section-kicker">Kỹ năng gợi ý</span>
+            </div>
+            <span class="ab-pill ab-pill-xs pill-blue-soft">Top ${top3Skills.length || 0}</span>
+          </div>
+
+          ${
+            top3Skills.length === 0
+              ? `<p class="ab-page-sub">Hồ sơ đã bao phủ tốt các kỹ năng trong bán kính lọc hiện tại.</p>`
+              : `
+                <div class="ab-bar-list" style="width:100%;">
+                  ${top3Skills
+                    .map((sk) => {
+                      const totalMentions = (sk.unlocks_mandatory_jobs || 0) + (sk.boosts_optional_jobs || 0);
+                      const widthPct = Math.max(18, Math.round((totalMentions / maxSkillImpact) * 100));
+                      const countText =
+                        sk.unlocks_mandatory_jobs > 0
+                          ? `${sk.unlocks_mandatory_jobs} tin`
+                          : `${sk.boosts_optional_jobs} ưu tiên`;
+                      return `
+                        <div class="ab-bar-row">
+                          <span class="ab-bar-label ab-bar-label-wide truncate">${escapeHtml(sk.skill_name)}</span>
+                          <div class="ab-bar-track">
+                            <div class="ab-bar-fill fill-blue" style="width:${widthPct}%;"></div>
+                          </div>
+                          <span class="ab-bar-val" style="width:62px;">${countText}</span>
+                        </div>
+                      `;
+                    })
+                    .join("")}
+                </div>
+              `
+          }
+        </button>
       </div>
     `;
   }
 
   // =========================================================================
-  // TRANG 2: HỒ SƠ, ĐỊA CHỈ 2025 & KỸ NĂNG (PROFILE STUDIO)
+  // SHARED ALERTS & SHEETS (MODALS)
+  // =========================================================================
+  function renderAhpInlineAlert() {
+    const crPct = fmtVi(state.dssResult.ahp.cr * 100, 1);
+    return `
+      <div class="ahp-warning-box" role="status">
+        <div style="display:flex; align-items:center; gap:8px; font-weight:700; color:var(--crimson);">
+          ${icon("alert", "ab-icon-sm")}
+          <span>Ma trận AHP đang mâu thuẫn (CR = ${crPct}% ≥ 10%)</span>
+        </div>
+        <p style="font-size:12.5px; color:var(--text-ink);">
+          Kết quả xếp hạng tạm khóa cho đến khi chỉ số nhất quán CR giảm xuống dưới 10%.
+        </p>
+        <div>
+          <button type="button" class="ab-btn ab-btn-crimson ab-btn-sm btn-goto-page" data-page="ahp">
+            Cân chỉnh trọng số AHP →
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderAhpWarning(title = "Cần chỉnh trọng số AHP") {
+    const crPct = fmtVi(state.dssResult.ahp.cr * 100, 1);
+    return `
+      <div class="ab-page-head">
+        <h1 class="ab-page-title">${escapeHtml(title)}</h1>
+        <span class="ab-pill pill-crimson-soft mono">CR = ${crPct}% · Mâu thuẫn</span>
+      </div>
+      <section class="ab-card ab-empty-card" role="status">
+        <span class="ab-card-icon icon-crimson" style="width:44px; height:44px;">${icon("alert", "ab-icon-lg")}</span>
+        <h2 style="font-size:17px; font-weight:700;">Ma trận trọng số đang mâu thuẫn (CR = ${crPct}%)</h2>
+        <p class="ab-page-sub" style="max-width:520px;">
+          Theo phương pháp Saaty, chỉ số nhất quán CR cần nhỏ hơn 10% trước khi tính điểm TOPSIS, SAW hoặc chạy mô phỏng What-If.
+        </p>
+        <button type="button" class="ab-btn ab-btn-crimson btn-goto-page" data-page="ahp" style="margin-top:6px;">
+          Đi tới Trọng số AHP để sửa →
+        </button>
+      </section>
+    `;
+  }
+
+  function renderDialog(title, subtitle, body, wide = false) {
+    return `
+      <dialog id="active-sheet" class="ab-dialog ${wide ? "ab-dialog-wide" : ""}" aria-labelledby="sheet-title">
+        <div class="ab-dialog-inner">
+          <div class="ab-dialog-head">
+            <div>
+              <h2 id="sheet-title" class="ab-dialog-title">${escapeHtml(title)}</h2>
+              ${subtitle ? `<p class="ab-dialog-sub">${escapeHtml(subtitle)}</p>` : ""}
+            </div>
+            <button type="button" class="ab-dialog-close" data-sheet-close aria-label="Đóng" autofocus>
+              ${icon("close", "ab-icon-sm")}
+            </button>
+          </div>
+          <div class="ab-dialog-body">${body}</div>
+        </div>
+      </dialog>
+    `;
+  }
+
+  function renderOverviewProfileModal() {
+    const res = state.dssResult;
+    const stu = res.student;
+    const fr = res.filter_report;
+    const totalSkills = (state.snapshot.skills || []).length;
+    const skillCount = (stu.skill_ids || []).length;
+    return renderDialog(
+      getDisplayStudentName(stu.full_name),
+      getProfileBadgeText(stu),
+      `
+        <div class="ab-kv-list">
+          <div class="ab-kv-row"><span class="ab-kv-key">Ngành đào tạo</span><span class="ab-kv-val">${escapeHtml(stu.major_code)} · ${escapeHtml(stu.major_name || "")}</span></div>
+          ${stu.student_code ? `<div class="ab-kv-row"><span class="ab-kv-key">Mã sinh viên</span><span class="ab-kv-val mono">${escapeHtml(stu.student_code)}</span></div>` : ""}
+          <div class="ab-kv-row"><span class="ab-kv-key">Địa chỉ xuất phát</span><span class="ab-kv-val">${escapeHtml(stu.full_address)}</span></div>
+          <div class="ab-kv-row"><span class="ab-kv-key">GPA thang 4</span><span class="ab-kv-val mono txt-green">${fmtVi(stu.gpa, 2)} / 4,00</span></div>
+          <div class="ab-kv-row"><span class="ab-kv-key">Ngoại ngữ</span><span class="ab-kv-val">${escapeHtml(getEnglishShort(stu.english_tier))}${stu.english_cert ? ` (${escapeHtml(stu.english_cert)})` : ""}</span></div>
+          <div class="ab-kv-row"><span class="ab-kv-key">Kinh nghiệm thực tập</span><span class="ab-kv-val mono">${stu.internship_months} tháng</span></div>
+          <div class="ab-kv-row"><span class="ab-kv-key">Kỹ năng đã tích</span><span class="ab-kv-val mono">${skillCount} / ${totalSkills}</span></div>
+          <div class="ab-kv-row"><span class="ab-kv-key">${fr.allow_soft_mismatch ? "Tin đang xét" : "Tin đủ điều kiện"}</span><span class="ab-kv-val mono txt-crimson">${fr.eligible_count} / ${fr.total_jobs}</span></div>
+        </div>
+        <div class="ab-card-footer-btns">
+          <button type="button" class="ab-btn ab-btn-crimson btn-modal-goto" data-page="profile">Chỉnh sửa hồ sơ →</button>
+          <button type="button" class="ab-btn ab-btn-subtle btn-modal-goto" data-page="jobs" ${res.ahp.is_consistent ? "" : "disabled"}>Xem gợi ý việc làm</button>
+        </div>
+      `
+    );
+  }
+
+  function renderOverviewJobModal(job) {
+    const cv = job.evaluation.criteria_values;
+    const dist = job.evaluation.distance_info;
+    const sa = job.evaluation.skill_analysis;
+    const c3Text =
+      job.work_mode === "Remote"
+        ? `0 km (Remote · VP cách ${fmtVi(dist.office_distance_km_display, 2)} km ước tính)`
+        : `${fmtVi(dist.office_distance_km_display, 2)} km ước tính (${job.work_mode})`;
+    return renderDialog(
+      `#${job.topsis.rank} · ${job.title}`,
+      `${job.job_code} · ${job.company_short} · ${job.office_name}`,
+      `
+        ${
+          job.soft_warnings && job.soft_warnings.length
+            ? `<div class="ab-banner ab-banner-amber" style="margin-bottom:0;"><span>Thiếu yêu cầu tuyển dụng: ${escapeHtml(job.soft_warnings.join("; "))}</span></div>`
+            : ""
+        }
+        <div class="ab-kv-list">
+          <div class="ab-kv-row"><span class="ab-kv-key">Điểm C* / SAW</span><span class="ab-kv-val mono txt-crimson">${fmtVi(job.topsis.c_star, 4)} · Hạng SAW #${job.topsis.saw_rank}</span></div>
+          <div class="ab-kv-row"><span class="ab-kv-key">C1 · Kỹ năng</span><span class="ab-kv-val mono">${fmtVi(cv.C1, 2)}% (Đạt ${fmtVi(sa.earned_weight, 0, 1)}/${fmtVi(sa.total_weight, 0, 1)} trọng số)</span></div>
+          <div class="ab-kv-row"><span class="ab-kv-key">C2 · Lương TB</span><span class="ab-kv-val mono">${fmtVi(cv.C2, 2)} triệu (${fmtVi(job.salary_min, 1)} – ${fmtVi(job.salary_max, 1)} triệu)</span></div>
+          <div class="ab-kv-row"><span class="ab-kv-key">C3 · Đi lại</span><span class="ab-kv-val mono">${escapeHtml(c3Text)}</span></div>
+          <div class="ab-kv-row"><span class="ab-kv-key">C4 · Hồ sơ</span><span class="ab-kv-val mono">${fmtVi(cv.C4, 2)} / 10</span></div>
+        </div>
+        <div class="ab-card-footer-btns">
+          <button type="button" class="ab-btn ab-btn-crimson btn-modal-open-job" data-job-id="${job.id}">Phân tích đầy đủ &amp; Radar →</button>
+          <button type="button" class="ab-btn ab-btn-subtle" data-sheet-close>Đóng</button>
+        </div>
+      `
+    );
+  }
+
+  function renderRejectedSheetModal() {
+    const fr = state.dssResult.filter_report;
+    const nonZeroReasons = Object.entries(fr.reason_counts || {}).filter(([, cnt]) => cnt > 0);
+    const samples = fr.rejected_jobs_sample || [];
+    const subtitle =
+      fr.rejected_count === 0
+        ? "Không có tin bị loại."
+        : samples.length < fr.rejected_count
+        ? `Hiện ${samples.length} trong ${fr.rejected_count} tin bị loại.`
+        : `Hiển thị đầy đủ ${samples.length} tin bị loại.`;
+
+    return renderDialog(
+      `Lý do loại tin (${fr.rejected_count} tin)`,
+      subtitle,
+      fr.rejected_count === 0
+        ? `<div class="ab-subcard" style="text-align:center; padding:24px;">Tất cả ${fr.total_jobs} tin trong danh mục hiện đều đạt điều kiện lọc.</div>`
+        : `
+          <div class="ab-chip-row">
+            ${nonZeroReasons
+              .map(
+                ([code, cnt]) => `
+                <span class="ab-pill ab-pill-xs pill-crimson-soft">
+                  ${escapeHtml(fr.reason_labels[code] || code)}: <strong class="mono">${cnt}</strong>
+                </span>
+              `
+              )
+              .join("")}
+          </div>
+          <div class="ab-table-wrap">
+            <table class="ab-table">
+              <thead>
+                <tr>
+                  <th>Mã tin</th>
+                  <th>Vị trí &amp; Văn phòng</th>
+                  <th>Hình thức</th>
+                  <th class="num">Khoảng cách</th>
+                  <th>Lý do cụ thể bị loại</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${samples
+                  .map(
+                    (rj) => `
+                    <tr>
+                      <td class="mono" style="font-weight:700; white-space:nowrap;">${escapeHtml(rj.job_code)}</td>
+                      <td>
+                        <div style="font-weight:600;">${escapeHtml(rj.title)}</div>
+                        <div class="txt-muted" style="font-size:11px;">${escapeHtml(rj.company_short || "")} · ${escapeHtml(rj.office_name)}</div>
+                      </td>
+                      <td><span class="ab-pill ab-pill-xs pill-neutral">${escapeHtml(rj.work_mode)}</span></td>
+                      <td class="num">${fmtVi(rj.distance_km, 2)} km</td>
+                      <td class="txt-crimson" style="font-weight:500;">${rj.reasons_text.map(escapeHtml).join("; ")}</td>
+                    </tr>
+                  `
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `,
+      true
+    );
+  }
+
+  function renderActiveSheet() {
+    if (state.openSheet === "overview-profile") return renderOverviewProfileModal();
+    if (state.openSheet === "overview-job") {
+      const job = (state.dssResult.ranked_jobs || []).find((j) => j.id === state.sheetJobId);
+      if (job) return renderOverviewJobModal(job);
+    }
+    if (state.openSheet === "rejected") return renderRejectedSheetModal();
+    if (state.openSheet === "job") {
+      const jobs = state.dssResult.ranked_jobs || [];
+      const job = jobs.find((item) => item.id === state.selectedJobId);
+      if (job) {
+        return renderDialog(
+          `#${job.topsis.rank} · ${job.title}`,
+          `${job.job_code} · ${job.company_short} · ${job.full_office_address}`,
+          renderJobInspector(job, jobs[0], true),
+          true
+        );
+      }
+    }
+    return "";
+  }
+
+  // =========================================================================
+  // SCREEN 2: HỒ SƠ & KỸ NĂNG (APPLE BENTO — TO BE AUDITED IN STEP 2)
   // =========================================================================
   function normalizeSearch(text) {
-    return String(text || "").normalize("NFD").replace(/\p{M}/gu, "")
-      .toLowerCase().replace(/đ/g, "d").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    return String(text || "")
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(/đ/g, "d")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
   }
 
   function findLegacyMatches(queryText) {
@@ -837,9 +1409,7 @@
     if (matches.size) return [...matches.values()].slice(0, 6);
 
     return state.snapshot.wards
-      .filter(
-        (w) => normalizeSearch(w.name).includes(q) || normalizeSearch(w.area_note).includes(q)
-      )
+      .filter((w) => normalizeSearch(w.name).includes(q) || normalizeSearch(w.area_note).includes(q))
       .slice(0, 6)
       .map((w) => {
         const p = state.snapshot.provinces.find((pr) => pr.code === w.province_code);
@@ -857,357 +1427,391 @@
   function renderProfilePage() {
     const s = state.student;
     const c = state.constraints;
-    const provinces = state.snapshot.provinces;
-    const wardsInProvince = state.snapshot.wards.filter(
-      (w) => w.province_code === s.province_code
-    );
-    const currentWard =
-      wardsInProvince.find((w) => w.code === s.ward_code) || wardsInProvince[0];
-    const majors = state.snapshot.majors;
-    const skills = state.snapshot.skills;
+    const provinces = state.snapshot.provinces || [];
+    const wardsInProvince = (state.snapshot.wards || []).filter((w) => w.province_code === s.province_code);
+    const currentWard = wardsInProvince.find((w) => w.code === s.ward_code) || wardsInProvince[0];
+    const currentProv = provinces.find((p) => p.code === s.province_code);
+    const majors = state.snapshot.majors || [];
+    const skills = state.snapshot.skills || [];
     const stuSkillSet = new Set((s.skill_ids || []).map((x) => Number(x)));
     const legacyCandidates = findLegacyMatches(state.legacyQuery);
 
     const categories = [
-      { key: "ALL", label: `Tất cả (${skills.length})` },
-      { key: "Programming", label: "Lập trình" },
-      { key: "Web_Mobile", label: "Web & Mobile" },
-      { key: "Data_AI", label: "Dữ liệu & AI" },
-      { key: "System_DevOps", label: "Cloud & DevOps" },
-      { key: "Embedded_Hardware", label: "Nhúng & TĐH" },
-      { key: "Business_Domain", label: "BA & ERP" },
-      { key: "SoftSkill", label: "Kỹ năng mềm" },
-      { key: "Language", label: "Ngoại ngữ" },
-    ];
+      { key: "ALL", name: "Tất cả nhóm" },
+      { key: "Programming", name: "Lập trình" },
+      { key: "Web_Mobile", name: "Web & Mobile" },
+      { key: "Data_AI", name: "Dữ liệu & AI" },
+      { key: "System_DevOps", name: "DevOps" },
+      { key: "Embedded_Hardware", name: "Nhúng & TĐH" },
+      { key: "Business_Domain", name: "BA & ERP" },
+      { key: "SoftSkill", name: "Kỹ năng mềm" },
+      { key: "Language", name: "Ngoại ngữ" },
+    ].map((cat) => {
+      const items = cat.key === "ALL" ? skills : skills.filter((sk) => sk.category === cat.key);
+      const picked = items.filter((sk) => stuSkillSet.has(Number(sk.id))).length;
+      return {
+        ...cat,
+        total: items.length,
+        picked,
+        label: picked > 0 ? `${cat.name} (${picked}/${items.length})` : `${cat.name} (${items.length})`,
+      };
+    });
+
+    const isSkillFiltered = state.activeSkillCategory !== "ALL" || Boolean(state.skillSearchText.trim());
 
     const skillQuery = normalizeSearch(state.skillSearchText);
     const filteredSkills = skills.filter((sk) => {
-      if (state.activeSkillCategory !== "ALL" && sk.category !== state.activeSkillCategory) {
-        return false;
-      }
+      if (state.activeSkillCategory !== "ALL" && sk.category !== state.activeSkillCategory) return false;
       return normalizeSearch(sk.name).includes(skillQuery);
     });
 
-    return `
-      ${state.saveStatusMessage ? `<div class="ios-toast" role="status"><span>✓ ${escapeHtml(state.saveStatusMessage)}</span></div>` : ""}
+    const storageText = state.apiConnected ? "Lưu trên máy chủ (SQLite)" : "Lưu trong trình duyệt này";
 
-      <div class="stage-top-bar">
-        <div>
-          <div class="stage-eyebrow">Thiết lập Cá nhân hóa</div>
-          <h2 class="stage-title">${state.isCreatingNew ? "Tạo Hồ sơ Sinh viên Mới" : "Hồ sơ, Địa chỉ & Kỹ năng"}</h2>
-          <p class="stage-subtitle">Mọi thay đổi được tự động tính toán trực tiếp trên mô hình 4 tiêu chí.</p>
+    return `
+      <div class="ab-page-head">
+        <div class="ab-page-head-left">
+          <h1 class="ab-page-title">${state.isCreatingNew ? "Tạo hồ sơ mới" : "Hồ sơ & Kỹ năng"}</h1>
+          <span class="ab-pill pill-white">${escapeHtml(getProfileBadgeText(s))}</span>
         </div>
+        <span class="ab-status-pill">
+          <span class="ab-dot ${state.apiConnected ? "dot-green" : "dot-amber"}"></span>
+          <span>${storageText}</span>
+        </span>
       </div>
 
-      <div class="bento-grid">
-        <!-- Widget 1: Học vấn HUST -->
-        <div class="bento-widget col-6">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c4">🎓</span>
-                Thông tin Cá nhân & Học vấn HUST
-              </div>
-              <div class="widget-desc">Đầu vào cho tiêu chí C4 (Hồ sơ: 0,20×NN + 0,25×KN + 0,15×GPA + 0,40×Ngành)</div>
-            </div>
-          </div>
-
-          <div class="ios-form-grid">
-            <div class="ios-field">
-              <label for="inp-student-name">HỌ VÀ TÊN SINH VIÊN</label>
-              <input id="inp-student-name" class="ios-input" autocomplete="name" required placeholder="Nhập họ và tên..." value="${escapeHtml(s.full_name)}" />
-            </div>
-
-            <div class="ios-field">
-              <label for="inp-student-code">MÃ SỐ SINH VIÊN (TÙY CHỌN)</label>
-              <input id="inp-student-code" class="ios-input" placeholder="VD: 20215099" value="${escapeHtml(s.student_code || "")}" />
-            </div>
-
-            <div class="ios-field full">
-              <label for="sel-major">CHƯƠNG TRÌNH ĐÀO TẠO (ĐHBK HÀ NỘI)</label>
-              <select id="sel-major" class="ios-select">
-                ${majors
-                  .map((m) => {
-                    const tag =
-                      m.domain_group === "IT_HUST"
-                        ? "CNTT HUST • 10đ việc IT"
-                        : m.domain_group === "AUTOMATION"
-                        ? "TĐH / ĐTVT • 10đ TĐH, 8đ IT"
-                        : "Ngành khác • 4đ trái ngành";
-                    return `<option value="${m.code}" ${m.code === s.major_code ? "selected" : ""}>[${m.code}] ${escapeHtml(m.name)} (${tag})</option>`;
-                  })
-                  .join("")}
-              </select>
-            </div>
-
-            <div class="ios-field">
-              <label for="inp-gpa">ĐIỂM TÍCH LŨY GPA (THANG 4)</label>
-              <input id="inp-gpa" type="number" min="0" max="4" step="0.01" value="${s.gpa}" class="ios-input" />
-            </div>
-
-            <div class="ios-field">
-              <label for="inp-exp">KINH NGHIỆM THỰC TẬP (THÁNG)</label>
-              <input id="inp-exp" type="number" min="0" max="48" step="1" value="${s.internship_months}" class="ios-input" />
-            </div>
-
-            <div class="ios-field">
-              <label for="sel-english">TRÌNH ĐỘ NGOẠI NGỮ</label>
-              <select id="sel-english" class="ios-select">
-                ${ENGLISH_TIERS.map(
-                  (e) => `<option value="${e.tier}" ${Number(s.english_tier) === e.tier ? "selected" : ""}>${e.label}</option>`
-                ).join("")}
-              </select>
-            </div>
-
-            <div class="ios-field">
-              <label for="inp-eng-cert">CHỨNG CHỈ (TÙY CHỌN)</label>
-              <input id="inp-eng-cert" class="ios-input" placeholder="VD: IELTS 7.0 / TOEIC 750" value="${escapeHtml(s.english_cert || "")}" />
-            </div>
-
-            <div class="ios-field full">
-              <label for="inp-goal">ĐỊNH HƯỚNG NGHỀ NGHIỆP</label>
-              <input id="inp-goal" class="ios-input" placeholder="VD: Kỹ sư Backend / AI tại Hà Nội" value="${escapeHtml(s.career_goal || "")}" />
-            </div>
-          </div>
-        </div>
-
-        <!-- Widget 2: Địa chỉ Hành chính 2025 & Tra cứu Địa danh Cũ -->
-        <div class="bento-widget col-6">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c3">📍</span>
-                Địa chỉ Hành chính 2025 & Định vị Khoảng cách
-              </div>
-              <div class="widget-desc">Dùng phường/xã bạn chọn để ước tính khoảng cách một chiều đến văn phòng.</div>
-            </div>
-          </div>
-
-          <div class="spotlight-box" style="margin-bottom:12px;">
-            <div style="font-size:12px; font-weight:700; color:var(--c1-text);">
-              🔍 Chuyển đổi nhanh từ Quận/Huyện hoặc Phường cũ sang Địa chỉ mới:
-            </div>
-            <div class="spotlight-input-wrap">
-              <span>🔎</span>
-              <input
-                id="inp-legacy-search"
-                class="ios-input"
-                style="font-size:13px;"
-                placeholder="Gõ tên cũ: Ngã Tư Sở, Bách Khoa, Cầu Giấy, Quận 1, Thủ Đức..."
-                aria-label="Tìm địa danh cũ"
-                value="${escapeHtml(state.legacyQuery)}"
-              />
-            </div>
-            <div class="legacy-quick-chips">
-              ${["Ngã Tư Sở", "Bách Khoa", "Quận Cầu Giấy", "Hòa Lạc", "Quận 1", "TP. Thủ Đức"]
-                .map((kw) => `<button type="button" class="legacy-q-chip" data-kw="${kw}">${kw}</button>`)
-                .join("")}
-            </div>
-
+      ${
+        state.saveStatusMessage
+          ? `
+          <div class="ab-banner ab-banner-${state.saveStatusTone} ab-pop-in" role="status">
+            <span>${state.saveStatusTone === "crimson" ? "!" : "✓"} ${escapeHtml(state.saveStatusMessage)}</span>
             ${
-              legacyCandidates.length > 0
-                ? `
-              <div style="margin-top:8px;">
-                ${legacyCandidates
-                  .map(
-                    (cand) => `
-                  <div class="legacy-match-card">
-                    <div>
-                      <div style="font-weight:700; font-size:13px;">${escapeHtml(cand.ward_name)} — ${escapeHtml(cand.province_name)}</div>
-                      <div style="font-size:11.5px; color:var(--ios-text-sec);">${escapeHtml(cand.hint_note)}</div>
-                    </div>
-                    <button type="button" class="ios-btn ios-btn-primary ios-btn-sm btn-pick-legacy"
-                      data-prov="${cand.province_code}" data-ward="${cand.ward_code}">
-                      Xác nhận
-                    </button>
-                  </div>
-                `
-                  )
-                  .join("")}
-              </div>
-            `
-                : state.legacyQuery.trim() ? '<p class="widget-desc" role="status">Chưa tìm thấy địa danh trong danh mục. Hãy chọn tỉnh/thành và phường/xã bên dưới.</p>' : ""
-            }
-          </div>
-
-          <div class="ios-form-grid">
-            <div class="ios-field">
-              <label for="sel-province">TỈNH / THÀNH PHỐ</label>
-              <select id="sel-province" class="ios-select">
-                ${provinces
-                  .map(
-                    (p) => `<option value="${p.code}" ${p.code === s.province_code ? "selected" : ""}>${escapeHtml(p.name)}</option>`
-                  )
-                  .join("")}
-              </select>
-            </div>
-
-            <div class="ios-field">
-              <label for="sel-ward">XÃ / PHƯỜNG / ĐẶC KHU</label>
-              <select id="sel-ward" class="ios-select">
-                ${wardsInProvince
-                  .map(
-                    (w) => `<option value="${w.code}" ${w.code === (currentWard && currentWard.code) ? "selected" : ""}>${escapeHtml(w.name)}</option>`
-                  )
-                  .join("")}
-              </select>
-            </div>
-
-            <div class="ios-field full">
-              <label for="inp-street">SỐ NHÀ, TÊN ĐƯỜNG, NGÕ HOẶC THÔN</label>
-              <input id="inp-street" class="ios-input" placeholder="VD: Số 319 Tây Sơn" value="${escapeHtml(s.street_address || "")}" />
-            </div>
-
-            ${
-              currentWard && currentWard.area_note
-                ? `
-              <div class="ios-field full" style="background:var(--c3-bg); border-color:var(--c3-border);">
-                <div style="font-size:12px; color:var(--c3-text); font-weight:600;">
-                  📌 Khu vực tham chiếu của <strong>${escapeHtml(currentWard.name)}</strong>: ${escapeHtml(currentWard.area_note)}
-                </div>
-              </div>
-            `
+              state.saveStatusTone !== "crimson"
+                ? `<button type="button" class="ab-btn ab-btn-sm ab-btn-surface btn-goto-page" data-page="ahp">Điều chỉnh thông số →</button>`
                 : ""
             }
           </div>
-        </div>
+        `
+          : ""
+      }
 
-        <!-- Widget 3: Mong muốn & Điều kiện Lọc (iOS Controls) -->
-        <div class="bento-widget col-12">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c2">🎛️</span>
-                Mong muốn Việc làm & Bộ lọc Điều kiện Tuyển dụng
-              </div>
-              <div class="widget-desc">Onsite/Hybrid xét trong bán kính ≤ 50 km; văn phòng xa hơn 50 km tự động chỉ xét tin Remote</div>
-            </div>
+      ${
+        state.lastClearedSkillIds && state.lastClearedSkillIds.length > 0
+          ? `
+          <div class="ab-banner ab-banner-amber ab-pop-in" role="status">
+            <span>Đã bỏ chọn ${state.lastClearedSkillIds.length} kỹ năng trên bản nháp.</span>
+            <button type="button" id="btn-undo-clear-skills" class="ab-btn ab-btn-sm ab-btn-surface">Hoàn tác</button>
           </div>
+        `
+          : ""
+      }
 
-          <div class="bento-grid" style="gap:14px;">
-            <div class="col-4">
-              <div class="ios-field">
-                <label for="inp-min-sal"><span>LƯƠNG KỲ VỌNG TỐI THIỂU</span> <strong id="min-sal-value" style="color:var(--c2-text);">${c.min_expected_salary} triệu/tháng</strong></label>
-                <input id="inp-min-sal" type="range" min="0" max="${Math.max(30, c.min_expected_salary)}" step="0.5" value="${c.min_expected_salary}" class="ios-range" />
+      <div class="ab-grid ab-grid-12 ab-grid-lg">
+        <!-- Left 7 Cols -->
+        <div class="ab-col-stack lg-span-7">
+          <!-- Card 1: Nhận diện & Học vấn -->
+          <section class="ab-card ab-stagger" style="--stagger-i:0; display:flex; flex-direction:column; gap:16px;">
+            <div class="ab-card-head">
+              <div class="ab-card-title-group">
+                <span class="ab-card-icon icon-crimson">${icon("badge")}</span>
+                <h2 class="ab-card-title">Nhận diện &amp; Học vấn</h2>
               </div>
+              <span class="ab-page-sub">Đầu vào tiêu chí C4</span>
             </div>
 
-            <div class="col-4">
-              <div class="ios-field">
-                <label for="inp-max-rad"><span>BÁN KÍNH ĐI LẠI TỐI ĐA</span> <strong id="max-rad-value" style="color:var(--c3-text);">${c.max_radius_km} km (≤ 50 km)</strong></label>
-                <input id="inp-max-rad" type="range" min="${Math.min(5, c.max_radius_km)}" max="50" step="0.5" value="${c.max_radius_km}" class="ios-range" />
+            <div class="ab-form-grid">
+              <div>
+                <label for="inp-student-name" class="ab-label">Họ và tên *</label>
+                <input id="inp-student-name" type="text" autocomplete="name" required placeholder="Nhập họ và tên sinh viên..." value="${escapeHtml(s.full_name)}" class="ab-input ${state.nameValidationError ? "is-error" : ""}" />
+                ${state.nameValidationError ? `<div class="ab-field-error" role="alert">${escapeHtml(state.nameValidationError)}</div>` : ""}
+              </div>
+              <div>
+                <label for="inp-student-code" class="ab-label">Mã sinh viên (tùy chọn)</label>
+                <input id="inp-student-code" type="text" placeholder="VD: 20225104" value="${escapeHtml(s.student_code || "")}" class="ab-input mono" />
+              </div>
+              <div class="ab-field-full">
+                <label for="sel-major" class="ab-label">Ngành đào tạo HUST</label>
+                <select id="sel-major" class="ab-select">
+                  ${majors
+                    .map((m) => {
+                      const tag =
+                        m.domain_group === "IT_HUST"
+                          ? "CNTT HUST · 10đ IT"
+                          : m.domain_group === "AUTOMATION"
+                          ? "TĐH/ĐTVT · 10đ TĐH, 8đ IT"
+                          : "Ngành khác · 4đ trái ngành";
+                      return `<option value="${m.code}" ${m.code === s.major_code ? "selected" : ""}>${m.code} · ${escapeHtml(m.name)} (${tag})</option>`;
+                    })
+                    .join("")}
+                </select>
+              </div>
+              <div>
+                <label for="inp-gpa" class="ab-label">GPA (thang 4,0)</label>
+                <input id="inp-gpa" type="number" step="0.01" min="0" max="4" value="${s.gpa}" class="ab-input mono" />
+              </div>
+              <div>
+                <label for="inp-exp" class="ab-label">Tháng thực tập</label>
+                <input id="inp-exp" type="number" step="1" min="0" max="48" value="${s.internship_months}" class="ab-input mono" />
+              </div>
+              <div>
+                <label for="sel-english" class="ab-label">Bậc ngoại ngữ (1–6)</label>
+                <select id="sel-english" class="ab-select">
+                  ${ENGLISH_TIERS.map(
+                    (e) => `<option value="${e.tier}" ${Number(s.english_tier) === e.tier ? "selected" : ""}>${escapeHtml(e.label)}</option>`
+                  ).join("")}
+                </select>
+              </div>
+              <div>
+                <label for="inp-eng-cert" class="ab-label">Chứng chỉ ngoại ngữ (tùy chọn)</label>
+                <input id="inp-eng-cert" type="text" placeholder="VD: IELTS 6.5 / TOEIC 750" value="${escapeHtml(s.english_cert || "")}" class="ab-input" />
+              </div>
+              <div class="ab-field-full">
+                <label for="inp-goal" class="ab-label">Mục tiêu nghề nghiệp (tùy chọn)</label>
+                <input id="inp-goal" type="text" placeholder="VD: Kỹ sư Backend / AI tại Hà Nội" value="${escapeHtml(s.career_goal || "")}" class="ab-input" />
               </div>
             </div>
+          </section>
 
-            <div class="col-4">
-              <div style="font-size:11.5px; font-weight:700; color:var(--ios-text-muted); margin-bottom:5px;">HÌNH THỨC LÀM VIỆC</div>
-              <div class="ios-segmented">
-                ${[
-                  { v: "Any", l: "Tất cả" },
-                  { v: "Onsite", l: "Onsite" },
-                  { v: "Hybrid", l: "Hybrid" },
-                  { v: "Remote", l: "Remote" },
-                ]
-                  .map(
-                    (m) => `
-                  <button type="button" class="seg-item btn-seg-mode ${c.preferred_work_mode === m.v ? "active" : ""}" data-mode="${m.v}" aria-pressed="${c.preferred_work_mode === m.v}">
-                    ${m.l}
-                  </button>
-                `
-                  )
+          <!-- Card 2: Địa chỉ xuất phát & Tra tên cũ -->
+          <section class="ab-card ab-stagger" style="--stagger-i:1; display:flex; flex-direction:column; gap:16px;">
+            <div class="ab-card-head">
+              <div class="ab-card-title-group">
+                <span class="ab-card-icon icon-blue">${icon("location")}</span>
+                <h2 class="ab-card-title">Địa chỉ xuất phát &amp; Tra tên cũ</h2>
+              </div>
+              <span class="ab-pill ab-pill-xs pill-blue-soft">
+                ${escapeHtml(currentWard ? currentWard.name : "")}${currentProv ? `, ${escapeHtml(currentProv.name.replace(/^Thành phố\s+/i, ""))}` : ""}
+              </span>
+            </div>
+
+            <div class="ab-legacy-box">
+              <label for="inp-legacy-search" class="ab-label" style="margin-bottom:0;">Tìm địa danh cũ (không dấu, VD: Nga Tu So, Bach Khoa, Cau Giay)</label>
+              <div class="ab-legacy-input-row">
+                <input id="inp-legacy-search" type="text" placeholder="Nhập tên quận/phường cũ..." value="${escapeHtml(state.legacyQuery)}" class="ab-input ab-input-pill" />
+              </div>
+              <div class="ab-chip-row">
+                ${["Ngã Tư Sở", "Bách Khoa", "Quận Cầu Giấy", "Hòa Lạc", "Quận 1", "TP. Thủ Đức"]
+                  .map((kw) => `<button type="button" class="ab-choice-pill surface legacy-q-chip" data-kw="${kw}">${kw}</button>`)
                   .join("")}
               </div>
+              ${
+                legacyCandidates.length > 0
+                  ? `
+                  <div class="ab-legacy-results">
+                    ${legacyCandidates
+                      .map(
+                        (cand) => `
+                        <div class="ab-legacy-item ab-pop-in">
+                          <div>
+                            <div style="font-size:12.5px; font-weight:600;">${escapeHtml(cand.ward_name)} — ${escapeHtml(cand.province_name)}</div>
+                            <div class="txt-muted" style="font-size:11.5px;">${escapeHtml(cand.hint_note)}</div>
+                          </div>
+                          <button type="button" class="ab-btn ab-btn-sm ab-btn-blue-soft btn-pick-legacy" data-prov="${cand.province_code}" data-ward="${cand.ward_code}">
+                            Xác nhận
+                          </button>
+                        </div>
+                      `
+                      )
+                      .join("")}
+                  </div>
+                `
+                  : state.legacyQuery.trim()
+                  ? `<p class="ab-page-sub" role="status">Không thấy địa danh cũ phù hợp — hãy chọn tỉnh/phường thủ công bên dưới.</p>`
+                  : ""
+              }
             </div>
 
-            <div class="col-6">
-              <div class="ios-field" style="flex-direction:row; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
-                <span style="font-size:12px; font-weight:700; color:var(--ios-text-muted);">CẤP ĐỘ VỊ TRÍ:</span>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  ${ALL_LEVELS.map((lv) => {
-                    const active = c.levels.includes(lv);
-                    return `
-                      <button type="button" class="legacy-q-chip btn-toggle-level" data-lv="${lv}"
-                        aria-pressed="${active}"
-                        style="${active ? "background:var(--c1-bg); color:var(--c1-text); border-color:var(--c1-color);" : ""}">
-                        ${active ? "✓ " : ""}${lv}
-                      </button>
-                    `;
-                  }).join("")}
+            <div class="ab-form-grid">
+              <div>
+                <label for="sel-province" class="ab-label">Tỉnh / Thành phố</label>
+                <select id="sel-province" class="ab-select">
+                  ${provinces.map((p) => `<option value="${p.code}" ${p.code === s.province_code ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
+                </select>
+              </div>
+              <div>
+                <label for="sel-ward" class="ab-label">Xã / Phường / Đặc khu</label>
+                <select id="sel-ward" class="ab-select">
+                  ${wardsInProvince.map((w) => `<option value="${w.code}" ${w.code === (currentWard && currentWard.code) ? "selected" : ""}>${escapeHtml(w.name)}</option>`).join("")}
+                </select>
+              </div>
+              <div class="ab-field-full">
+                <label for="inp-street" class="ab-label">Số nhà, tên đường, ngõ hoặc thôn (tùy chọn)</label>
+                <input id="inp-street" type="text" placeholder="VD: Số 1 Đại Cồ Việt" value="${escapeHtml(s.street_address || "")}" class="ab-input" />
+              </div>
+              ${
+                currentWard && currentWard.area_note
+                  ? `<div class="ab-field-full ab-area-note">Khu vực tham chiếu của <strong>${escapeHtml(currentWard.name)}</strong>: ${escapeHtml(currentWard.area_note)}</div>`
+                  : ""
+              }
+            </div>
+          </section>
+
+          <!-- Card 3: Điều kiện mong muốn -->
+          <section class="ab-card ab-stagger" style="--stagger-i:2; display:flex; flex-direction:column; gap:16px;">
+            <div class="ab-card-head">
+              <div class="ab-card-title-group">
+                <span class="ab-card-icon icon-green">${icon("tune")}</span>
+                <h2 class="ab-card-title">Điều kiện mong muốn</h2>
+              </div>
+              <span class="ab-page-sub">Onsite/Hybrid xét ≤ 50 km</span>
+            </div>
+
+            <div class="ab-form-grid">
+              <div class="ab-range-box">
+                <div class="ab-range-head">
+                  <label for="inp-min-sal" class="txt-muted" style="font-weight:500;">Lương sàn kỳ vọng</label>
+                  <strong id="min-sal-value" class="mono">${fmtVi(c.min_expected_salary, 1)} triệu</strong>
                 </div>
+                <input id="inp-min-sal" type="range" min="0" max="${Math.max(35, c.min_expected_salary)}" step="0.5" value="${c.min_expected_salary}" class="ab-range" />
               </div>
-            </div>
-
-            <div class="col-6">
-              <div class="ios-switch-row">
-                <div>
-                  <div style="font-weight:700; font-size:13px;">Xem mở rộng cả tin chưa đủ điều kiện mềm</div>
-                  <div style="font-size:11.5px; color:var(--ios-text-muted);">Giữ lại tin thiếu kỹ năng bắt buộc / GPA / NN / KN kèm cảnh báo</div>
+              <div class="ab-range-box">
+                <div class="ab-range-head">
+                  <label for="inp-max-rad" class="txt-muted" style="font-weight:500;">Bán kính tối đa</label>
+                  <strong id="max-rad-value" class="mono">${fmtVi(c.max_radius_km, 0, 1)} km</strong>
                 </div>
-                <label class="ios-switch">
-                  <input type="checkbox" id="chk-soft-mismatch" role="switch" aria-label="Xem cả tin chưa đủ điều kiện mềm" ${c.allow_soft_mismatch ? "checked" : ""} />
-                  <span class="ios-switch-slider"></span>
-                </label>
+                <input id="inp-max-rad" type="range" min="${Math.min(5, c.max_radius_km)}" max="50" step="0.5" value="${c.max_radius_km}" class="ab-range" />
               </div>
             </div>
-          </div>
-        </div>
 
-        <!-- Widget 4: Pill Chips Kỹ năng Có / Không -->
-        <div class="bento-widget col-12">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c1">⚡</span>
-                Kỹ năng Hiện có — Chạm để Tích Có / Không
-                <span class="ios-pill tone-c1">Đã chọn ${stuSkillSet.size} / ${skills.length}</span>
-              </div>
-              <div class="widget-desc">Chạm một lần để bật/tắt kỹ năng. Điểm C1 tính theo tổng trọng số kỹ năng yêu cầu của từng tin tuyển dụng.</div>
+            <div class="ab-chip-row">
+              <span class="ab-label" style="margin:0 4px 0 0;">Hình thức:</span>
+              ${Object.entries(WORK_MODE_LABELS)
+                .map(
+                  ([val, lbl]) => `
+                  <button type="button" class="ab-choice-pill btn-seg-mode ${c.preferred_work_mode === val ? "active" : ""}" data-mode="${val}" aria-pressed="${c.preferred_work_mode === val}">
+                    ${lbl}
+                  </button>
+                `
+                )
+                .join("")}
             </div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <div class="ios-field" style="padding:6px 12px; border-radius:999px;">
-                <input id="inp-skill-search" class="ios-input" aria-label="Tìm kỹ năng" style="font-size:12.5px; width:190px;"
-                  placeholder="🔎 Tìm nhanh (Python, PLC...)" value="${escapeHtml(state.skillSearchText)}" />
-              </div>
-              <button type="button" id="btn-clear-skills" class="ios-btn ios-btn-secondary ios-btn-sm">Bỏ chọn hết</button>
-            </div>
-          </div>
 
-          <div class="ios-segmented" style="margin-bottom:14px;">
-            ${categories
-              .map(
-                (cat) => `
-              <button type="button" class="seg-item btn-skill-cat ${state.activeSkillCategory === cat.key ? "active" : ""}" data-cat="${cat.key}" aria-pressed="${state.activeSkillCategory === cat.key}">
-                ${cat.label}
-              </button>
-            `
-              )
-              .join("")}
-          </div>
-
-          <div class="skill-pills-cloud">
-            ${filteredSkills.length === 0 ? '<p class="widget-desc" role="status">Chưa tìm thấy kỹ năng phù hợp.</p>' : filteredSkills
-              .map((sk) => {
-                const selected = stuSkillSet.has(Number(sk.id));
+            <div class="ab-chip-row">
+              <span class="ab-label" style="margin:0 4px 0 0;">Cấp độ vị trí:</span>
+              ${ALL_LEVELS.map((lv) => {
+                const active = c.levels.includes(lv);
                 return `
-                <button type="button" class="ios-skill-pill ${selected ? "selected" : ""}" data-skill-id="${sk.id}" aria-pressed="${selected}">
-                  <span class="skill-check-circle" aria-hidden="true">${selected ? "✓" : ""}</span>
-                  <span>${escapeHtml(sk.name)}</span>
-                </button>
-              `;
-              })
-              .join("")}
-          </div>
+                  <button type="button" class="ab-choice-pill btn-toggle-level ${active ? "active" : ""}" data-lv="${lv}" aria-pressed="${active}">
+                    ${active ? "✓ " : ""}${lv}
+                  </button>
+                `;
+              }).join("")}
+            </div>
+
+            <div class="ab-switch-card">
+              <div>
+                <div style="font-size:13px; font-weight:600;">Xem mở rộng cả tin chưa đủ yêu cầu tuyển dụng</div>
+                <div class="ab-page-sub">Giữ lại tin thiếu kỹ năng bắt buộc, GPA, ngoại ngữ hoặc kinh nghiệm kèm nhãn cảnh báo</div>
+              </div>
+              <button
+                id="btn-profile-soft-toggle"
+                type="button"
+                role="switch"
+                aria-checked="${c.allow_soft_mismatch}"
+                aria-label="Xem mở rộng cả tin chưa đủ yêu cầu tuyển dụng"
+                class="ab-switch"
+              >
+                <span class="ab-switch-knob"></span>
+              </button>
+            </div>
+          </section>
         </div>
-      </div>
-      <div class="profile-actions">
-        <button type="button" id="btn-save-profile" class="ios-btn ios-btn-success" ${state.savingProfile ? "disabled" : ""}>Lưu hồ sơ</button>
-        <button type="button" id="btn-run-now" class="ios-btn ios-btn-primary">Xem kết quả gợi ý →</button>
+
+        <!-- Right 5 Cols Sticky: Kỹ năng đã có & Hành động -->
+        <div class="ab-col-stack lg-span-5 lg-sticky ab-stagger" style="--stagger-i:1;">
+          <section class="ab-card" style="display:flex; flex-direction:column; gap:14px;">
+            <div class="ab-card-head">
+              <div class="ab-card-title-group">
+                <span class="ab-card-icon icon-crimson">${icon("checklist")}</span>
+                <h2 class="ab-card-title">Kỹ năng đã có</h2>
+              </div>
+              <div style="display:flex; align-items:center; gap:10px;">
+                <span class="ab-pill ab-pill-xs pill-crimson-soft mono">${stuSkillSet.size} / ${skills.length}</span>
+                <button id="btn-clear-skills" type="button" class="txt-muted" style="font-size:12px; font-weight:600;" ${stuSkillSet.size === 0 ? "disabled" : ""}>Bỏ chọn hết</button>
+              </div>
+            </div>
+
+            <div class="ab-skill-toolbar">
+              <div class="ab-skill-search-wrap">
+                <span class="ab-skill-search-ico" aria-hidden="true">${icon("search", "ab-icon-sm")}</span>
+                <input
+                  id="inp-skill-search"
+                  type="search"
+                  aria-label="Tìm kỹ năng"
+                  placeholder="Tìm kỹ năng (Python, SQL...)"
+                  value="${escapeHtml(state.skillSearchText)}"
+                  class="ab-input ab-input-pill ab-skill-search-input"
+                />
+              </div>
+              <select
+                id="sel-skill-cat"
+                class="ab-select ab-skill-cat-select"
+                aria-label="Lọc theo nhóm kỹ năng"
+                title="Lọc theo nhóm kỹ năng"
+              >
+                ${categories
+                  .map(
+                    (cat) => `
+                    <option value="${cat.key}" ${state.activeSkillCategory === cat.key ? "selected" : ""}>
+                      ${escapeHtml(cat.label)}
+                    </option>
+                  `
+                  )
+                  .join("")}
+              </select>
+            </div>
+
+            <div class="ab-skills-tray">
+              <div class="ab-skills-tray-head">
+                <span class="ab-skills-tray-title">Tích chọn kỹ năng của bạn</span>
+                <div class="ab-skills-tray-meta">
+                  <span class="mono txt-muted" style="font-size:11px;">${filteredSkills.length} mục</span>
+                  ${
+                    isSkillFiltered
+                      ? `<button id="btn-reset-skill-filter" type="button" class="ab-skill-reset-link">Xem tất cả</button>`
+                      : ""
+                  }
+                </div>
+              </div>
+              <div class="ab-skills-cloud">
+                ${
+                  filteredSkills.length === 0
+                    ? `<p class="ab-page-sub" role="status" style="padding:8px 2px;">Không tìm thấy kỹ năng phù hợp.</p>`
+                    : filteredSkills
+                        .map((sk) => {
+                          const selected = stuSkillSet.has(Number(sk.id));
+                          return `
+                            <button type="button" class="ab-skill-chip ${selected ? "selected" : ""}" data-skill-id="${sk.id}" aria-pressed="${selected}">
+                              <span class="ab-skill-mark" aria-hidden="true">${selected ? "✓" : "+"}</span><span>${escapeHtml(sk.name)}</span>
+                            </button>
+                          `;
+                        })
+                        .join("")
+                }
+              </div>
+            </div>
+
+            <div class="ab-card-footer-actions">
+              <div style="display:flex; align-items:center; justify-content:space-between; font-size:11.5px; color:var(--text-muted);">
+                <span>Chế độ lưu: <strong>${storageText}</strong></span>
+                <span class="mono">${state.dssResult.filter_report.eligible_count}/${state.dssResult.filter_report.total_jobs} tin</span>
+              </div>
+              <div class="ab-card-footer-btns">
+                <button id="btn-save-profile" type="button" class="ab-btn ab-btn-crimson ab-btn-lg ${state.savingProfile ? "is-loading" : ""}" ${state.savingProfile ? "disabled" : ""}>
+                  ${state.savingProfile ? "Đang lưu…" : "Lưu hồ sơ"}
+                </button>
+                <button id="btn-run-now" type="button" class="ab-btn ab-btn-subtle ab-btn-lg">
+                  Điều chỉnh thông số →
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     `;
   }
 
   // =========================================================================
-  // TRANG 3: CÂN CHỈNH ƯU TIÊN AHP 4×4 (PRIORITY MIXER)
+  // SCREEN 3: TRỌNG SỐ AHP (APPLE BENTO — TO BE AUDITED IN STEP 3)
   // =========================================================================
   function getPairRatios(value) {
     const ratios = [...AHP_RATIOS, 1, ...AHP_RATIOS.map((ratio) => 1 / ratio)];
@@ -1217,353 +1821,425 @@
     return ratios.sort((a, b) => b - a);
   }
 
-  function formatPairwiseSummary(val, leftName, rightName) {
-    if (Math.abs(val - 1.0) < 1e-8) return "Hai tiêu chí quan trọng ngang nhau (1 : 1)";
+  function formatRatioShort(val) {
+    if (Math.abs(val - 1.0) < 1e-6) return "1";
     if (val > 1.0) {
-      const disp = Math.abs(val - 4 / 3) < 0.03 ? "4/3" : Number(val.toFixed(2));
-      return `Ưu tiên ${leftName} gấp ${disp} lần ${rightName}`;
+      if (Math.abs(val - 4 / 3) < 0.03) return "4/3";
+      return fmtVi(val, 0, 2);
     }
     const inv = 1.0 / val;
-    const disp = Math.abs(inv - 4 / 3) < 0.03 ? "4/3" : Number(inv.toFixed(2));
-    return `Ưu tiên ${rightName} gấp ${disp} lần ${leftName}`;
+    if (Math.abs(inv - 4 / 3) < 0.03) return "3/4";
+    return `1/${fmtVi(inv, 0, 2)}`;
+  }
+
+  function formatPairwiseSummary(val, leftName, rightName) {
+    if (Math.abs(val - 1.0) < 1e-6) return "Hai tiêu chí quan trọng ngang nhau (1 : 1)";
+    if (val > 1.0) return `${leftName} quan trọng gấp ${formatRatioShort(val)} lần ${rightName}`;
+    return `${rightName} quan trọng gấp ${formatRatioShort(1.0 / val)} lần ${leftName}`;
   }
 
   function renderAhpPage(ahp = state.dssResult.ahp) {
     const criteria = state.dssResult.criteria;
-    const presets = Object.values(state.snapshot.ahp_presets);
+    const presets = Object.values(state.snapshot.ahp_presets || {});
+    const activePresetObj = state.activeAhpPreset ? state.snapshot.ahp_presets[state.activeAhpPreset] : null;
 
     const pairs = [];
     for (let i = 0; i < 4; i++) {
-      for (let j = i + 1; j < 4; j++) {
-        pairs.push([i, j]);
-      }
+      for (let j = i + 1; j < 4; j++) pairs.push([i, j]);
     }
 
     return `
-      <div class="stage-top-bar">
-        <div>
-          <div class="stage-eyebrow">Phương pháp Phân tích Thứ bậc Saaty</div>
-          <h2 class="stage-title">Cân chỉnh Trọng số Ưu tiên (AHP 4×4)</h2>
-          <p class="stage-subtitle">Chọn cấu hình mẫu hoặc kéo thanh cân bằng trực quan giữa 6 cặp tiêu chí — đồng bộ tức thì với ma trận số.</p>
-        </div>
-        <button type="button" class="ios-btn ios-btn-primary btn-goto-page" data-page="jobs" data-ahp-apply ${ahp.is_consistent ? "" : "disabled"}>
-          Áp dụng & Xem Xếp hạng →
+      <div class="ab-page-head" style="margin-bottom:14px;">
+        <h1 class="ab-page-title">Trọng số AHP</h1>
+        <button id="btn-test-inconsistent" type="button" class="ab-btn ab-btn-sm ab-btn-outline-crimson">
+          Thử tạo mâu thuẫn (CR ≥ 10%)
         </button>
       </div>
 
-      <div class="bento-grid">
-        <!-- Widget 1: Persona Presets -->
-        <div class="bento-widget col-12">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c4">✨</span>
-                Cấu hình Ưu tiên Gợi ý (Chạm để nạp nhanh)
-              </div>
-              <div class="widget-desc">Mặc định hệ thống sử dụng tỷ lệ chuẩn 40% Kỹ năng • 30% Lương • 20% Khoảng cách • 10% Hồ sơ</div>
-            </div>
+      ${
+        state.saveStatusMessage
+          ? `
+          <div class="ab-banner ab-banner-${state.saveStatusTone} ab-pop-in" role="status">
+            <span>✓ ${escapeHtml(state.saveStatusMessage)} Hãy điều chỉnh trọng số ưu tiên bên dưới rồi bấm <strong>Áp dụng &amp; xem kết quả gợi ý</strong>.</span>
+            <button type="button" id="btn-dismiss-save-banner" class="ab-btn ab-btn-sm ab-btn-surface">Đã hiểu</button>
           </div>
+        `
+          : ""
+      }
 
-          <div class="persona-grid">
-            ${presets
-              .map((p) => {
-                const pCalc = window.DSSClientEngine.calculateAHP(p.matrix);
-                return `
-                <button type="button" class="persona-bento-card ${state.activeAhpPreset === p.key ? "active" : ""}" data-preset="${p.key}" aria-pressed="${state.activeAhpPreset === p.key}" style="text-align:left;">
-                  <span style="display:block; font-weight:700; font-size:13.5px;">${escapeHtml(p.name)}</span>
-                  <span style="display:block; font-size:11.5px; color:var(--ios-text-sec); margin-top:4px; min-height:34px;">
-                    ${escapeHtml(p.description)}
-                  </span>
-                  <span class="weight-segmented-bar" style="height:8px; margin:10px 0 4px;">
-                    ${pCalc.weights.map((weight, index) => `<span class="w-seg-c${index + 1}" style="width:${(weight * 100).toFixed(2)}%"></span>`).join("")}
-                  </span>
-                  <span style="font-size:11px; font-weight:700; color:var(--ios-text-muted);">
-                    ${pCalc.weights.map((w) => Math.round(w * 100) + "%").join(" / ")}
-                  </span>
-                </button>
-              `;
-              })
-              .join("")}
-          </div>
-        </div>
-
-        <!-- Widget 2: Thanh kéo Cân bằng Đôi 6 Cặp -->
-        <div class="bento-widget col-7">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c1">🎚️</span>
-                Thanh Kéo Cân Bằng Đôi (6 Cặp So Sánh)
-              </div>
-              <div class="widget-desc">Kéo về phía tiêu chí nào thì tiêu chí đó được ưu tiên cao hơn</div>
-            </div>
-            <button type="button" id="btn-test-inconsistent" class="ios-btn ios-btn-secondary ios-btn-sm">
-              Thử tạo mâu thuẫn (CR ≥ 10%)
+      <div class="ab-chip-row ab-stagger" style="--stagger-i:0; margin-bottom:20px;">
+        ${presets
+          .map(
+            (p) => `
+            <button type="button" class="ab-choice-pill surface persona-bento-card ${state.activeAhpPreset === p.key ? "active" : ""}" data-preset="${p.key}" aria-pressed="${state.activeAhpPreset === p.key}" title="${escapeHtml(p.description)}">
+              ${escapeHtml(p.name)}
             </button>
-          </div>
+          `
+          )
+          .join("")}
+      </div>
 
-          <div class="ahp-pair-list">
-            ${pairs
-              .map(([i, j]) => {
-                const ci = criteria[i];
-                const cj = criteria[j];
-                const mi = CRIT_META[ci.code];
-                const mj = CRIT_META[cj.code];
-                const curVal = state.ahpMatrix[i][j];
-                const ratios = getPairRatios(curVal);
-                const stepIdx = ratios.findIndex((ratio) => Math.abs(ratio - curVal) < 1e-8);
-                const summary = escapeHtml(formatPairwiseSummary(curVal, ci.short_name, cj.short_name));
-                return `
-                <div class="ahp-pair-card">
-                  <div class="ahp-pair-top">
-                    <span style="color:${mi.hex};">${mi.icon} ${ci.code}: ${escapeHtml(ci.short_name)}</span>
-                    <span class="pairwise-summary" style="font-size:11.5px; color:var(--ios-text-sec); font-weight:600;">
-                      ${summary}
-                    </span>
-                    <span style="color:${mj.hex};">${cj.code}: ${escapeHtml(cj.short_name)} ${mj.icon}</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="${ratios.length - 1}"
-                    step="1"
-                    value="${stepIdx}"
-                    class="ahp-dual-slider"
-                    data-row="${i}"
-                    data-col="${j}"
-                    data-ratios="${ratios.join(",")}"
-                    aria-label="${escapeHtml(ci.short_name)} và ${escapeHtml(cj.short_name)}"
-                    aria-valuetext="${summary}"
-                  />
-                </div>
-              `;
-              })
-              .join("")}
-          </div>
-        </div>
-
-        <!-- Widget 3: Đồng hồ Vòng cung CR & Trọng số -->
-        <div class="bento-widget col-5" data-ahp-live="summary">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill ${ahp.is_consistent ? "tone-c2" : "pill-danger"}">🧭</span>
-                Độ Nhất quán & Trọng số Đầu ra
+      <div class="ab-grid ab-grid-12 ab-grid-lg">
+        <!-- Left 7 Cols: 6 Pairwise Sliders + 4x4 Matrix -->
+        <div class="ab-col-stack lg-span-7">
+          <section class="ab-card ab-stagger" style="--stagger-i:1; display:flex; flex-direction:column; gap:16px;">
+            <div class="ab-card-head">
+              <div class="ab-card-title-group">
+                <span class="ab-card-icon icon-blue">${icon("tune")}</span>
+                <h2 class="ab-card-title">So sánh 6 cặp tiêu chí</h2>
               </div>
-              <div class="widget-desc">λ_max = ${ahp.lambda_max.toFixed(4)} • CI = ${ahp.ci.toFixed(4)} • RI = 0.90</div>
+              <span id="ahp-mode-tag" class="ab-pill ab-pill-xs pill-neutral">
+                ${!ahp.is_consistent ? "Ma trận mâu thuẫn" : activePresetObj ? `Preset: ${escapeHtml(activePresetObj.name)}` : "Ma trận tùy chỉnh"}
+              </span>
             </div>
-            <span class="ios-pill ${ahp.is_consistent ? "pill-success" : "pill-danger"}">
-              ${ahp.is_consistent ? "Hợp lệ" : "Mâu thuẫn"}
-            </span>
-          </div>
 
-          ${buildCRGaugeSVG(ahp.cr, ahp.is_consistent)}
-
-          ${
-            !ahp.is_consistent && ahp.inconsistency_hints.length > 0
-              ? `
-              <div style="background:var(--ios-danger-bg); border:1px solid rgba(255,59,48,0.3); border-radius:16px; padding:12px 14px; margin-bottom:14px;">
-                <div style="font-weight:700; font-size:12.5px; color:var(--ios-danger); margin-bottom:6px;">
-                  Ma trận đang mâu thuẫn. Chỉnh tỷ lệ để CR xuống dưới 10%.
-                </div>
-                <button type="button" class="ios-btn ios-btn-primary ios-btn-sm" id="btn-balance-ahp">Sửa tự động 1 chạm</button>
-                ${ahp.inconsistency_hints
-                  .map(
-                    (h) => `
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; margin-top:6px;">
-                    <span>${escapeHtml(h.message)}</span>
-                    <button type="button" class="ios-btn ios-btn-primary ios-btn-sm btn-fix-ahp"
-                      data-row="${h.row_index}" data-col="${h.col_index}" data-val="${h.suggested_value}">
-                      Sửa ${h.suggested_value}
-                    </button>
-                  </div>
-                `
-                  )
-                  .join("")}
-              </div>
-            `
-              : ""
-          }
-
-          <div class="weight-segmented-bar">
-            <div class="w-seg-c1" style="width:${(ahp.weights[0] * 100).toFixed(1)}%;"></div>
-            <div class="w-seg-c2" style="width:${(ahp.weights[1] * 100).toFixed(1)}%;"></div>
-            <div class="w-seg-c3" style="width:${(ahp.weights[2] * 100).toFixed(1)}%;"></div>
-            <div class="w-seg-c4" style="width:${(ahp.weights[3] * 100).toFixed(1)}%;"></div>
-          </div>
-
-          <div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">
-            ${criteria
-              .map((c, i) => {
-                const m = CRIT_META[c.code];
-                return `
-                <div class="weight-legend-item">
-                  <span><span class="dot-c" style="background:${m.dot};"></span><strong>${c.code}</strong>: ${escapeHtml(c.name)}</span>
-                  <span style="font-size:14px; font-weight:800; color:${m.hex};">${(ahp.weights[i] * 100).toFixed(2)}%</span>
-                </div>
-              `;
-              })
-              .join("")}
-          </div>
-        </div>
-
-        <!-- Widget 4: Bảng Ma trận 4x4 Chính xác -->
-        <div class="bento-widget col-12" data-ahp-live="matrix">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c4">🔢</span>
-                Ma trận So sánh Cặp Saaty 4×4 & Ma trận Chuẩn hóa Cột
-              </div>
-              <div class="widget-desc">Đồng bộ 2 chiều với thanh kéo cân bằng phía trên</div>
+            <div class="ahp-pair-stack">
+              ${pairs
+                .map(([i, j]) => {
+                  const ci = criteria[i];
+                  const cj = criteria[j];
+                  const curVal = state.ahpMatrix[i][j];
+                  const ratios = getPairRatios(curVal);
+                  const stepIdx = ratios.findIndex((ratio) => Math.abs(ratio - curVal) < 1e-8);
+                  const summary = formatPairwiseSummary(curVal, `${ci.code} (${ci.short_name})`, `${cj.code} (${cj.short_name})`);
+                  return `
+                    <div class="ahp-pair-item">
+                      <div class="ahp-pair-top">
+                        <span style="font-weight:600;">${ci.code} · ${escapeHtml(ci.short_name)} vs ${cj.code} · ${escapeHtml(cj.short_name)}</span>
+                        <span class="mono txt-crimson pair-ratio-val" style="font-weight:700;">${formatRatioShort(curVal)}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="${ratios.length - 1}"
+                        step="1"
+                        value="${stepIdx}"
+                        class="ab-range ahp-dual-slider"
+                        data-row="${i}"
+                        data-col="${j}"
+                        data-ratios="${ratios.join(",")}"
+                        aria-label="${escapeHtml(ci.short_name)} so với ${escapeHtml(cj.short_name)}"
+                        aria-valuetext="${escapeHtml(summary)}"
+                      />
+                      <div class="ahp-pair-desc pairwise-summary">${escapeHtml(summary)}</div>
+                    </div>
+                  `;
+                })
+                .join("")}
             </div>
-          </div>
+          </section>
 
-          <div class="ios-table-wrap">
-            <table class="ios-table">
-              <thead>
-                <tr>
-                  <th style="text-align:left;">Tiêu chí</th>
-                  ${criteria.map((c) => `<th>${c.code}: ${escapeHtml(c.short_name)}</th>`).join("")}
-                  <th>Trọng số w_i</th>
-                  <th>λ_i = (A·w)_i / w_i</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${criteria
-                  .map(
-                    (rc, i) => `
+          <section class="ab-card ab-stagger" data-ahp-live="matrix" style="--stagger-i:3; display:flex; flex-direction:column; gap:14px;">
+            <div class="ab-card-head">
+              <h2 class="ab-card-title">Ma trận so sánh cặp 4×4</h2>
+              <span class="ab-page-sub">Đồng bộ 2 chiều với 6 thanh kéo phía trên</span>
+            </div>
+
+            <div class="ab-table-wrap">
+              <table class="ab-table">
+                <thead>
                   <tr>
-                    <td style="text-align:left; font-weight:700;">${rc.code}: ${escapeHtml(rc.short_name)} (${rc.type})</td>
-                    ${criteria
-                      .map((cc, j) => {
-                        const val = state.ahpMatrix[i][j];
-                        if (i === j) return `<td style="font-weight:800; background:var(--ios-inset);">1.000</td>`;
-                        if (i < j) {
-                          return `
-                            <td>
-                              <select class="ios-select saaty-select" data-row="${i}" data-col="${j}"
-                                aria-label="${escapeHtml(rc.short_name)} so với ${escapeHtml(cc.short_name)}"
-                                style="width:auto; background:var(--c1-bg); color:var(--c1-text); padding:4px 8px; border-radius:8px; text-align:center;">
-                                ${getPairRatios(val).reverse().map((ratio) => {
-                                  const sel = Math.abs(ratio - val) < 1e-8;
-                                  const label = ratio < 1 ? `1/${Number((1 / ratio).toFixed(3))}` : Number(ratio.toFixed(4));
-                                  return `<option value="${ratio}" ${sel ? "selected" : ""}>${label}</option>`;
-                                }).join("")}
-                              </select>
-                            </td>
-                          `;
-                        }
-                        return `<td style="color:var(--ios-text-muted); font-family:monospace;">${Number(val).toFixed(4)}</td>`;
-                      })
-                      .join("")}
-                    <td style="font-weight:800; color:var(--c1-color);">${(ahp.weights[i] * 100).toFixed(2)}%</td>
-                    <td>${ahp.consistency_vector[i].toFixed(4)}</td>
+                    <th>Tiêu chí</th>
+                    ${criteria.map((c) => `<th class="center">${c.code} · ${escapeHtml(c.short_name)}</th>`).join("")}
+                    <th class="num">w_i</th>
                   </tr>
-                `
-                  )
-                  .join("")}
-              </tbody>
-            </table>
-          </div>
-          <div class="ios-table-wrap" style="margin-top:14px">
-            <table class="ios-table">
-              <caption>Ma trận AHP chuẩn hóa theo cột</caption>
-              <thead><tr><th scope="col">Tiêu chí</th>${criteria.map((c) => `<th scope="col">${c.code}</th>`).join("")}</tr></thead>
-              <tbody>${ahp.normalized_matrix.map((row, index) => `
-                <tr><th scope="row">${criteria[index].code}</th>${row.map((value) => `<td>${value.toFixed(4)}</td>`).join("")}</tr>
-              `).join("")}</tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  ${criteria
+                    .map(
+                      (rc, i) => `
+                      <tr>
+                        <td style="font-weight:600; white-space:nowrap;">${rc.code} · ${escapeHtml(rc.short_name)}</td>
+                        ${criteria
+                          .map((cc, j) => {
+                            const val = state.ahpMatrix[i][j];
+                            if (i === j) return `<td class="center mono txt-muted">1</td>`;
+                            if (i < j) {
+                              return `
+                                <td class="center">
+                                  <select class="ab-matrix-select saaty-select" data-row="${i}" data-col="${j}" aria-label="${escapeHtml(rc.short_name)} so với ${escapeHtml(cc.short_name)}">
+                                    ${getPairRatios(val)
+                                      .reverse()
+                                      .map((ratio) => {
+                                        const sel = Math.abs(ratio - val) < 1e-8;
+                                        return `<option value="${ratio}" ${sel ? "selected" : ""}>${formatRatioShort(ratio)}</option>`;
+                                      })
+                                      .join("")}
+                                  </select>
+                                </td>
+                              `;
+                            }
+                            return `<td class="center mono txt-muted">${formatRatioShort(val)}</td>`;
+                          })
+                          .join("")}
+                        <td class="num ${CRIT_META[rc.code].txt}" style="font-weight:700;">${fmtVi(ahp.weights[i] * 100, 1)}%</td>
+                      </tr>
+                    `
+                    )
+                    .join("")}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="ab-accordion">
+              <button
+                id="btn-toggle-ahp-norm"
+                type="button"
+                class="ab-accordion-trigger"
+                aria-expanded="${state.ahpNormOpen ? "true" : "false"}"
+                aria-controls="ahp-norm-panel"
+              >
+                <span class="ab-accordion-chevron" aria-hidden="true">▸</span>
+                <span>Xem ma trận AHP chuẩn hóa theo cột &amp; vector nhất quán λ_i</span>
+              </button>
+              <div id="ahp-norm-panel" class="ab-accordion-panel ${state.ahpNormOpen ? "is-open" : ""}">
+                <div class="ab-accordion-inner">
+                  <div class="ab-table-wrap" style="margin-top:12px;">
+                    <table class="ab-table">
+                      <thead>
+                        <tr>
+                          <th>Tiêu chí</th>
+                          ${criteria.map((c) => `<th class="num">${c.code}</th>`).join("")}
+                          <th class="num">λ_i</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${ahp.normalized_matrix
+                          .map(
+                            (row, idx) => `
+                            <tr>
+                              <td style="font-weight:600;">${criteria[idx].code} · ${escapeHtml(criteria[idx].short_name)}</td>
+                              ${row.map((v) => `<td class="num">${fmtVi(v, 4)}</td>`).join("")}
+                              <td class="num" style="font-weight:600;">${fmtVi(ahp.consistency_vector[idx], 4)}</td>
+                            </tr>
+                          `
+                          )
+                          .join("")}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Right 5 Cols Sticky: Consistency & Resulting Weights -->
+        <div class="ab-col-stack lg-span-5 lg-sticky ab-stagger" style="--stagger-i:2;" data-ahp-live="summary">
+          <section class="ab-card" style="display:flex; flex-direction:column; gap:18px;">
+            <div class="ab-card-head">
+              <h2 class="ab-card-title">Độ nhất quán &amp; Trọng số</h2>
+              <span class="ab-pill ${ahp.is_consistent ? "pill-green-soft" : "pill-crimson-soft"} mono">
+                CR = ${fmtVi(ahp.cr * 100, 1)}% · ${ahp.is_consistent ? "Hợp lệ" : "Mâu thuẫn"}
+              </span>
+            </div>
+
+            ${
+              !ahp.is_consistent
+                ? `
+                <div class="ahp-warning-box ab-pop-in" role="alert">
+                  <div style="font-size:12.5px; font-weight:700; color:var(--crimson);">Ma trận đang mâu thuẫn (CR ≥ 10%)</div>
+                  <div style="font-size:12px;">Cần chỉnh lại tỷ lệ so sánh để đưa CR xuống dưới 10% trước khi xem xếp hạng.</div>
+                  <div>
+                    <button id="btn-balance-ahp" type="button" class="ab-btn ab-btn-sm ab-btn-crimson">Cân bằng tự động</button>
+                  </div>
+                  ${(ahp.inconsistency_hints || [])
+                    .map(
+                      (h) => `
+                      <div class="ahp-hint-row">
+                        <span>${escapeHtml(h.message)}</span>
+                        <button type="button" class="ab-btn ab-btn-sm ab-btn-surface btn-fix-ahp" data-row="${h.row_index}" data-col="${h.col_index}" data-val="${h.suggested_value}">
+                          Sửa ${fmtVi(h.suggested_value, 0, 2)}
+                        </button>
+                      </div>
+                    `
+                    )
+                    .join("")}
+                </div>
+              `
+                : ""
+            }
+
+            <div class="ab-bar-list">
+              ${criteria
+                .map((c, i) => {
+                  const m = CRIT_META[c.code];
+                  return `
+                    <div class="ab-bar-row">
+                      <span class="ab-bar-label" style="width:94px;">${c.code} · ${escapeHtml(m.short)}</span>
+                      <div class="ab-bar-track ab-bar-track-md">
+                        <div class="ab-bar-fill ${m.fill}" style="width:${(ahp.weights[i] * 100).toFixed(1)}%;"></div>
+                      </div>
+                      <span class="ab-bar-val">${fmtVi(ahp.weights[i] * 100, 1)}%</span>
+                    </div>
+                  `;
+                })
+                .join("")}
+            </div>
+
+            <div class="ahp-metrics-3">
+              <div class="ahp-metric-tile">
+                <div class="ahp-metric-label">λ_max</div>
+                <div class="ahp-metric-val">${fmtVi(ahp.lambda_max, 3)}</div>
+              </div>
+              <div class="ahp-metric-tile">
+                <div class="ahp-metric-label">CI (RI=0,90)</div>
+                <div class="ahp-metric-val">${fmtVi(ahp.ci, 3)}</div>
+              </div>
+              <div class="ahp-metric-tile">
+                <div class="ahp-metric-label">CR</div>
+                <div class="ahp-metric-val ${ahp.is_consistent ? "txt-green" : "txt-crimson"}">${fmtVi(ahp.cr, 3)}</div>
+              </div>
+            </div>
+
+            <button type="button" class="ab-btn ab-btn-crimson ab-btn-lg ab-btn-block btn-goto-page" data-page="jobs" data-ahp-apply ${ahp.is_consistent ? "" : "disabled"}>
+              Áp dụng &amp; xem kết quả gợi ý →
+            </button>
+          </section>
         </div>
       </div>
     `;
   }
 
   // =========================================================================
-  // TRANG 4: GỢI Ý VIỆC LÀM & PHÂN TÍCH ĐA CHIỀU (JOB MATCHES)
+  // SCREEN 4: GỢI Ý VIỆC LÀM & INSPECTOR (APPLE BENTO — TO BE AUDITED IN STEP 4)
   // =========================================================================
-  function renderJobInspector(selectedJob, top1Job) {
-    return `
-              <div class="bento-widget">
-                <div class="widget-head">
-                  <div>
-                    <div class="widget-title">Phân tích Hạng #${selectedJob.topsis.rank} — ${escapeHtml(selectedJob.company_short)}</div>
-                    <div class="widget-desc">${escapeHtml(selectedJob.title)} (${selectedJob.job_code})</div>
-                  </div>
-                  <span class="ios-pill tone-c1">C* ${selectedJob.topsis.c_star.toFixed(4)}</span>
-                </div>
+  function renderJobInspector(selectedJob, top1Job, inModal = false) {
+    const cv = selectedJob.evaluation.criteria_values;
+    const dist = selectedJob.evaluation.distance_info;
+    const sa = selectedJob.evaluation.skill_analysis;
+    const pb = selectedJob.evaluation.profile_breakdown;
+    const c3Sub =
+      selectedJob.work_mode === "Remote"
+        ? `VP cách ${fmtVi(dist.office_distance_km_display, 2)} km ước tính`
+        : `${fmtVi(dist.office_distance_km_display, 2)} km ước tính (${selectedJob.work_mode})`;
 
-                ${buildRadar4ChartSVG(selectedJob, top1Job)}
+    // Structured evidence (prioritizes skill_analysis so extended mode never contradicts mandatory_missing_count)
+    const strengths = [];
+    const warnings = [...(selectedJob.soft_warnings || [])];
+    if (sa.total_required === 0) {
+      strengths.push("Tin không yêu cầu kỹ năng cứng đầu vào (mặc định C1 = 100%).");
+    } else if (sa.mandatory_missing_count === 0) {
+      strengths.push(`Đáp ứng đủ 100% kỹ năng bắt buộc (${sa.matched_count}/${sa.total_required} kỹ năng, trọng số ${fmtVi(sa.earned_weight, 0, 1)}/${fmtVi(sa.total_weight, 0, 1)}).`);
+    } else {
+      warnings.unshift(`Còn thiếu ${sa.mandatory_missing_count} kỹ năng bắt buộc (đạt ${sa.matched_count}/${sa.total_required} kỹ năng).`);
+    }
+    strengths.push(`Lương trung bình ${fmtVi(cv.C2, 2)} tr/tháng (dải ${fmtVi(selectedJob.salary_min, 1)}–${fmtVi(selectedJob.salary_max, 1)} tr).`);
+    strengths.push(`Điểm Hồ sơ C4 = ${fmtVi(cv.C4, 2)}/10 (Ngành ${fmtVi(pb.major_score, 1)} · KN ${fmtVi(pb.experience_score, 1)} · NN ${fmtVi(pb.english_score, 1)} · GPA ${fmtVi(pb.gpa_score, 1)}).`);
 
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;">
-                  <div class="ios-field" style="text-align:center;">
-                    <span style="font-size:11px; color:var(--ios-text-muted); font-weight:700;">KHOẢNG CÁCH TỚI A+ (D+)</span>
-                    <strong style="font-size:16px; color:var(--ios-success);">${selectedJob.topsis.d_plus.toFixed(5)}</strong>
-                  </div>
-                  <div class="ios-field" style="text-align:center;">
-                    <span style="font-size:11px; color:var(--ios-text-muted); font-weight:700;">KHOẢNG CÁCH TỚI A- (D-)</span>
-                    <strong style="font-size:16px; color:var(--c1-color);">${selectedJob.topsis.d_minus.toFixed(5)}</strong>
-                  </div>
-                </div>
+    const bodyHtml = `
+      ${
+        selectedJob.soft_warnings && selectedJob.soft_warnings.length
+          ? `<div class="ab-banner ab-banner-amber" style="margin-bottom:0;"><span>Thiếu yêu cầu tuyển dụng: ${escapeHtml(selectedJob.soft_warnings.join(" · "))}</span></div>`
+          : ""
+      }
 
-                <div class="ios-field" style="margin-top:12px;">
-                  <span style="font-size:11px; font-weight:700; color:var(--c4-color);">CÔNG THỨC ĐIỂM HỒ SƠ C4:</span>
-                  <div style="font-family:monospace; font-size:12.5px; font-weight:700; margin-top:2px;">
-                    ${escapeHtml(selectedJob.evaluation.profile_breakdown.formula_text)}
-                  </div>
-                </div>
+      <div class="ab-insp-grid4">
+        <div class="ab-insp-kpi">
+          <div class="ab-insp-kpi-label">C1 · Kỹ năng</div>
+          <div class="ab-insp-kpi-val txt-crimson">${fmtVi(cv.C1, 2)}%</div>
+          <div class="ab-insp-kpi-sub">Trọng số ${fmtVi(sa.earned_weight, 0, 1)}/${fmtVi(sa.total_weight, 0, 1)}</div>
+        </div>
+        <div class="ab-insp-kpi">
+          <div class="ab-insp-kpi-label">C2 · Lương TB</div>
+          <div class="ab-insp-kpi-val txt-green">${fmtVi(cv.C2, 2)} tr</div>
+          <div class="ab-insp-kpi-sub">Dải ${fmtVi(selectedJob.salary_min, 1)}–${fmtVi(selectedJob.salary_max, 1)} tr</div>
+        </div>
+        <div class="ab-insp-kpi">
+          <div class="ab-insp-kpi-label">C3 · Đi lại xếp hạng</div>
+          <div class="ab-insp-kpi-val txt-blue">${fmtVi(cv.C3, 0, 2)} km</div>
+          <div class="ab-insp-kpi-sub">${escapeHtml(c3Sub)}</div>
+        </div>
+        <div class="ab-insp-kpi">
+          <div class="ab-insp-kpi-label">C4 · Hồ sơ</div>
+          <div class="ab-insp-kpi-val txt-amber">${fmtVi(cv.C4, 2)} / 10</div>
+          <div class="ab-insp-kpi-sub">YC: GPA ≥ ${fmtVi(selectedJob.min_gpa, 2)}, Bậc ${selectedJob.min_english_tier}, ${selectedJob.min_exp_months}th</div>
+        </div>
+      </div>
 
-                <ul style="list-style:none; display:flex; flex-direction:column; gap:6px; margin-top:12px; font-size:12.5px;">
-                  ${selectedJob.decision_explanation.strengths
-                    .map((st) => `<li style="color:var(--c2-text);">✓ ${escapeHtml(st)}</li>`)
-                    .join("")}
-                  ${selectedJob.decision_explanation.warnings
-                    .map((w) => `<li style="color:var(--c3-text);">• ${escapeHtml(w)}</li>`)
-                    .join("")}
-                </ul>
-              </div>
+      <div class="ab-insp-skills-box">
+        <div class="ab-insp-skills-head">
+          <span style="font-size:12px; font-weight:700;">Kỹ năng yêu cầu (${sa.matched_count}/${sa.total_required})</span>
+          <span class="ab-pill ab-pill-xs ${sa.mandatory_missing_count === 0 ? "pill-green-soft" : "pill-amber-soft"}">
+            ${sa.total_required === 0 ? "Không yêu cầu cứng" : sa.mandatory_missing_count === 0 ? "Đủ kỹ năng bắt buộc" : `Thiếu ${sa.mandatory_missing_count} bắt buộc`}
+          </span>
+        </div>
+        <div class="ab-chip-row">
+          ${
+            sa.total_required === 0
+              ? `<span class="ab-pill ab-pill-xs pill-green-soft">✓ Không yêu cầu kỹ năng cứng</span>`
+              : ""
+          }
+          ${sa.matched_skills
+            .map(
+              (sk) =>
+                `<span class="ab-pill ab-pill-xs pill-green-soft">✓ ${escapeHtml(sk.skill_name)} (×${sk.weight})</span>`
+            )
+            .join("")}
+          ${sa.missing_skills
+            .map(
+              (sk) =>
+                `<span class="ab-pill ab-pill-xs ${sk.is_mandatory ? "pill-crimson-soft" : "pill-amber-soft"}">✕ ${escapeHtml(sk.skill_name)} (${sk.is_mandatory ? "Bắt buộc ×" + sk.weight : "Ưu tiên ×" + sk.weight})</span>`
+            )
+            .join("")}
+        </div>
+      </div>
 
-              <div class="bento-widget">
-                <div class="widget-head">
-                  <div>
-                    <div class="widget-title">Kỹ năng Tin Yêu cầu (${selectedJob.evaluation.skill_analysis.matched_count}/${selectedJob.evaluation.skill_analysis.total_required})</div>
-                    <div class="widget-desc">
-                      Trọng số đạt: ${selectedJob.evaluation.skill_analysis.earned_weight} / ${selectedJob.evaluation.skill_analysis.total_weight}
-                      • YC: GPA ≥ ${selectedJob.min_gpa}, NN bậc ${selectedJob.min_english_tier}, KN ≥ ${selectedJob.min_exp_months} tháng
-                    </div>
-                  </div>
-                </div>
+      ${buildRadar4ChartSVG(selectedJob, top1Job)}
 
-                <div style="display:flex; flex-direction:column; gap:8px;">
-                  ${
-                    selectedJob.evaluation.skill_analysis.total_required === 0
-                      ? `<div class="ios-field tone-c2" style="font-weight:700;">✓ Tin thực tập không yêu cầu kỹ năng cứng (mặc định C1 = 100%).</div>`
-                      : ""
-                  }
-                  ${selectedJob.evaluation.skill_analysis.matched_skills
-                    .map(
-                      (sk) => `
-                    <div class="ios-field" style="flex-direction:row; justify-content:space-between; align-items:center; background:var(--c2-bg);">
-                      <span style="font-weight:700; font-size:12.5px; color:var(--c2-text);">✓ ${escapeHtml(sk.skill_name)}</span>
-                      <span class="ios-pill ${sk.is_mandatory ? "pill-danger" : "tone-c1"}">${sk.is_mandatory ? "Bắt buộc (2)" : "Ưu tiên (1)"}</span>
-                    </div>
-                  `
-                    )
-                    .join("")}
-                  ${selectedJob.evaluation.skill_analysis.missing_skills
-                    .map(
-                      (sk) => `
-                    <div class="ios-field" style="flex-direction:row; justify-content:space-between; align-items:center; background:var(--c3-bg);">
-                      <span style="font-weight:700; font-size:12.5px; color:var(--c3-text);">○ ${escapeHtml(sk.skill_name)}</span>
-                      <span class="ios-pill tone-c3">${sk.is_mandatory ? "Bắt buộc (2)" : "Cộng điểm (1)"}</span>
-                    </div>
-                  `
-                    )
-                    .join("")}
-                </div>
-              </div>
+      <div class="ab-insp-grid4">
+        <div class="ab-insp-kpi" style="text-align:center;">
+          <div class="ab-insp-kpi-label">Khoảng cách tới A+ (D+)</div>
+          <div class="ab-insp-kpi-val txt-green" style="font-size:15px;">${fmtVi(selectedJob.topsis.d_plus, 5)}</div>
+        </div>
+        <div class="ab-insp-kpi" style="text-align:center;">
+          <div class="ab-insp-kpi-label">Khoảng cách tới A− (D−)</div>
+          <div class="ab-insp-kpi-val txt-blue" style="font-size:15px;">${fmtVi(selectedJob.topsis.d_minus, 5)}</div>
+        </div>
+      </div>
+
+      <div class="ab-subcard">
+        <div style="font-size:11px; font-weight:600; color:var(--amber); margin-bottom:4px;">CÔNG THỨC ĐIỂM HỒ SƠ C4</div>
+        <div class="mono" style="font-size:12px; font-weight:600;">${escapeHtml(pb.formula_text.replace(/\./g, ","))}</div>
+      </div>
+
+      <ul class="ab-evidence-list">
+        ${strengths.map((s) => `<li class="txt-green"><span>✓</span><span>${escapeHtml(s)}</span></li>`).join("")}
+        ${warnings.map((w) => `<li class="txt-amber"><span>•</span><span>${escapeHtml(w)}</span></li>`).join("")}
+      </ul>
     `;
+
+    const headHtml = `
+      <div class="ab-insp-head ${inModal ? "ab-insp-head-modal" : ""}">
+        <div style="min-width:0;">
+          <div class="ab-chip-row" ${inModal ? "" : 'style="margin-bottom:6px;"'}>
+            <span class="ab-pill ab-pill-xs pill-crimson-solid mono">#${selectedJob.topsis.rank} TOPSIS</span>
+            <span class="ab-pill ab-pill-xs pill-ink mono">${escapeHtml(selectedJob.job_code)}</span>
+            <span class="ab-pill ab-pill-xs pill-neutral">${escapeHtml(selectedJob.level)}</span>
+            <span class="ab-pill ab-pill-xs pill-neutral">${escapeHtml(selectedJob.work_mode)}</span>
+          </div>
+          ${
+            inModal
+              ? ""
+              : `
+                <h2 style="font-size:17px; font-weight:700; line-height:1.28;">${escapeHtml(selectedJob.title)}</h2>
+                <p class="ab-page-sub" style="margin-top:2px;">${escapeHtml(selectedJob.company_short)} · ${escapeHtml(selectedJob.full_office_address)}</p>
+              `
+          }
+        </div>
+        <div style="text-align:right; flex-shrink:0;">
+          <div style="font-size:11px; color:var(--text-muted); font-weight:500;">Điểm C*</div>
+          <div class="mono txt-crimson" style="font-size:23px; font-weight:700; line-height:1.15;">${fmtVi(selectedJob.topsis.c_star, 4)}</div>
+          <div class="mono txt-muted" style="font-size:11px; margin-top:2px;">SAW #${selectedJob.topsis.saw_rank}</div>
+        </div>
+      </div>
+    `;
+
+    if (inModal) {
+      return `${headHtml}${bodyHtml}`;
+    }
+
+    return `${headHtml}<div class="ab-insp-scroll">${bodyHtml}</div>`;
   }
 
   function renderJobsPage() {
@@ -1573,514 +2249,424 @@
     const jobs = res.ranked_jobs || [];
     const selectedJob = jobs.find((j) => j.id === state.selectedJobId) || jobs[0] || null;
     const top1Job = jobs[0] || null;
-    const nonZeroReasons = Object.entries(fr.reason_counts || {}).filter(([, cnt]) => cnt > 0);
 
     return `
-      <div class="stage-top-bar">
-        <div>
-          <div class="stage-eyebrow">Kết quả Xếp hạng TOPSIS & SAW</div>
-          <h2 class="stage-title">Gợi ý việc làm (${fr.eligible_count} vị trí)</h2>
-          <p class="stage-subtitle">Địa chỉ tính từ: <strong>${escapeHtml(res.student.full_address)}</strong> • Bán kính: ≤ ${fr.max_radius_km} km</p>
-          ${fr.allow_soft_mismatch ? '<p class="widget-desc">Đang xem mở rộng. Tin thiếu yêu cầu tuyển dụng có nhãn cảnh báo.</p>' : ""}
+      <div class="ab-page-head">
+        <div class="ab-page-head-stack">
+          <h1 class="ab-page-title">Gợi ý việc làm</h1>
+          <p class="ab-page-sub">
+            ${fr.allow_soft_mismatch ? `${fr.eligible_count} tin đang xét (mở rộng)` : `${fr.eligible_count} / ${fr.total_jobs} tin đủ điều kiện`}
+            · ${escapeHtml(res.student.ward_name || res.student.full_address)} · ≤ ${fmtVi(fr.max_radius_km, 0, 1)} km · ≥ ${fmtVi(fr.min_expected_salary, 1)} tr
+          </p>
         </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button type="button" id="btn-open-rejected-sheet" class="ios-btn ios-btn-secondary">
-            📋 Lý do loại tin (${fr.rejected_count})
+
+        <div class="ab-page-actions">
+          <div class="ab-ext-pill">
+            <span>Xem mở rộng</span>
+            <button
+              id="btn-jobs-ext-toggle"
+              type="button"
+              role="switch"
+              aria-checked="${fr.allow_soft_mismatch}"
+              aria-label="Bật xem mở rộng các tin thiếu yêu cầu tuyển dụng"
+              class="ab-switch"
+            >
+              <span class="ab-switch-knob"></span>
+            </button>
+          </div>
+          <button id="btn-open-rejected-sheet" type="button" class="ab-btn ab-btn-surface">
+            Xem lý do loại (${fr.rejected_count} tin)
           </button>
-          <button type="button" class="ios-btn ios-btn-tinted btn-goto-page" data-page="math">
-            📐 Xem ma trận toán học
+          <button type="button" class="ab-btn ab-btn-surface btn-goto-page" data-page="math">
+            Ma trận toán học →
           </button>
         </div>
       </div>
 
       ${
-        nonZeroReasons.length > 0
-          ? `
-        <div class="bento-widget" style="padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
-          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
-            <span style="font-size:12px; font-weight:700; color:var(--ios-text-muted); margin-right:4px;">Tóm tắt lọc:</span>
-            ${nonZeroReasons
-              .slice(0, 4)
-              .map(
-                ([code, cnt]) => `
-              <span class="ios-pill pill-neutral">
-                ${escapeHtml(fr.reason_labels[code] || code)}: <strong style="color:var(--ios-danger);">${cnt}</strong>
-              </span>
-            `
-              )
-              .join("")}
-          </div>
-          <button type="button" class="ios-btn ios-btn-tinted ios-btn-sm" id="btn-open-rejected-sheet-2">
-            Chi tiết từng tin →
-          </button>
-        </div>
-      `
-          : ""
-      }
-
-      ${
         jobs.length === 0
           ? `
-        <div class="bento-widget" style="text-align:center; padding:44px 28px;">
-          <div style="font-size:38px; margin-bottom:10px;">🔍</div>
-          <h3 style="font-size:19px; font-weight:800; margin-bottom:8px;">
-            Chưa có tin tuyển dụng nào thỏa mãn đồng thời mọi điều kiện lọc (0 tin)
-          </h3>
-          <p style="color:var(--ios-text-sec); max-width:620px; margin:0 auto 20px;">
-            Hệ thống giữ nguyên tiêu chuẩn bạn đã đặt. Bạn có thể tích thêm kỹ năng đang có, mở rộng bán kính hoặc sang Phòng Lab What-If để xem học thêm kỹ năng nào sẽ mở khóa nhiều việc nhất.
-          </p>
-          <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
-            <button type="button" class="ios-btn ios-btn-primary btn-goto-page" data-page="profile">Chỉnh Hồ sơ & Kỹ năng</button>
-            <button type="button" class="ios-btn ios-btn-secondary btn-goto-page" data-page="whatif">Mở Phòng Lab What-If</button>
-          </div>
-        </div>
-      `
-          : `
-        <div class="jobs-master-detail">
-          <!-- Cột Trái: Danh sách Thẻ Việc làm iOS -->
-          <div style="display:flex; flex-direction:column; gap:14px;">
-            ${jobs
-              .map((job) => {
-                const rk = job.topsis.rank;
-                const cv = job.evaluation.criteria_values;
-                const dist = job.evaluation.distance_info;
-                const isSel = selectedJob && job.id === selectedJob.id;
-                const topCls = rk <= 3 ? `top-${rk}` : "";
-
-                return `
-                <article class="ios-job-card ${isSel ? "selected" : ""}" data-job-id="${job.id}" tabindex="0" role="button"
-                  aria-current="${Boolean(isSel)}" aria-label="Xem chi tiết ${escapeHtml(job.title)}">
-                  <div class="job-card-header">
-                    <div style="display:flex; gap:13px; min-width:0; flex:1;">
-                      <div class="job-rank-badge ${topCls}">#${rk}</div>
-                      <div style="min-width:0; flex:1;">
-                        <h3 style="font-size:15.5px; font-weight:800; line-height:1.3;">${escapeHtml(job.title)}</h3>
-                        <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">
-                          <span class="ios-pill tone-c1">${escapeHtml(job.company_short)}</span>
-                          <span class="ios-pill tone-c4">${job.level}</span>
-                          <span class="ios-pill tone-c2">${job.work_mode}</span>
-                          <span class="ios-pill pill-neutral">SAW #${job.topsis.saw_rank}</span>
-                            ${job.soft_warnings?.length ? '<span class="ios-pill tone-c3">Thiếu yêu cầu tuyển dụng</span>' : ""}
-                        </div>
-                        <div style="font-size:12.5px; color:var(--ios-text-sec); margin-top:8px; line-height:1.45;">
-                          🏢 ${escapeHtml(job.full_office_address)}<br/>
-                          📍 Khoảng cách văn phòng: <strong>${dist.office_distance_km_display} km</strong>
-                          <span class="est-badge">Ước tính</span>
-                          ${
-                            dist.is_over_50km
-                              ? `<span class="ios-pill tone-c3" style="margin-left:5px; padding:1px 8px;">&gt; 50 km • Chỉ xét Remote</span>`
-                              : ""
-                          }
-                        </div>
-                      </div>
-                    </div>
-                    ${buildMiniScoreRingSVG(job.topsis.c_star)}
-                  </div>
-
-                  <div class="crit-bento-pills">
-                    <div class="crit-pill-box tone-c1">
-                      <div class="cp-label">⚡ C1 Kỹ năng</div>
-                      <div class="cp-val">${cv.C1}%</div>
-                    </div>
-                    <div class="crit-pill-box tone-c2">
-                      <div class="cp-label">💰 C2 Lương TB</div>
-                      <div class="cp-val">${cv.C2} tr</div>
-                    </div>
-                    <div class="crit-pill-box tone-c3">
-                      <div class="cp-label">📍 C3 Đi lại</div>
-                      <div class="cp-val">${cv.C3} km</div>
-                    </div>
-                    <div class="crit-pill-box tone-c4">
-                      <div class="cp-label">🎓 C4 Hồ sơ</div>
-                      <div class="cp-val">${cv.C4}/10</div>
-                    </div>
-                  </div>
-                </article>
-              `;
-              })
-              .join("")}
-          </div>
-
-          ${selectedJob ? `
-            <div class="sticky-inspector desktop-job-inspector">
-              ${renderJobInspector(selectedJob, top1Job)}
+          <section class="ab-card ab-empty-card">
+            <span class="ab-card-icon icon-blue" style="width:44px; height:44px;">${icon("search", "ab-icon-lg")}</span>
+            <h2 style="font-size:17px; font-weight:700;">Chưa có việc làm thỏa mãn đồng thời mọi điều kiện lọc (0 tin)</h2>
+            <p class="ab-page-sub" style="max-width:560px;">
+              Hệ thống giữ nguyên tiêu chuẩn bạn đã đặt. Bạn có thể bật <strong>Xem mở rộng</strong>, mở danh sách lý do loại tin, cập nhật hồ sơ hoặc thử Phòng Lab What-If.
+            </p>
+            <div class="ab-page-actions" style="margin-top:8px;">
+              <button type="button" class="ab-btn ab-btn-crimson btn-goto-page" data-page="profile">Chỉnh Hồ sơ &amp; Kỹ năng</button>
+              <button type="button" class="ab-btn ab-btn-surface btn-goto-page" data-page="whatif">Mở Phòng Lab What-If</button>
             </div>
-          ` : ""}
-        </div>
-      `
+          </section>
+        `
+          : `
+          <div class="ab-split-jobs">
+            <section class="ab-job-list ab-stagger" style="--stagger-i:0;" aria-label="Danh sách việc làm xếp hạng">
+              ${jobs
+                .map((job) => {
+                  const rk = job.topsis.rank;
+                  const cv = job.evaluation.criteria_values;
+                  const dist = job.evaluation.distance_info;
+                  const isSel = selectedJob && job.id === selectedJob.id;
+                  return `
+                    <button
+                      type="button"
+                      class="ab-job-card ${isSel ? "selected" : ""}"
+                      data-job-id="${job.id}"
+                      aria-current="${isSel ? "true" : "false"}"
+                    >
+                      <div class="ab-job-card-top">
+                        <div class="ab-chip-row">
+                          <span class="ab-pill ab-pill-xs ${rk === 1 ? "pill-crimson-solid" : "pill-ink"} mono">#${rk}</span>
+                          <span class="mono txt-muted" style="font-size:11.5px;">${escapeHtml(job.job_code)} · SAW #${job.topsis.saw_rank}</span>
+                          <span class="ab-pill ab-pill-xs pill-neutral">${escapeHtml(job.work_mode)}</span>
+                        </div>
+                        <span class="mono txt-crimson" style="font-size:13.5px; font-weight:700;">C* ${fmtVi(job.topsis.c_star, 4)}</span>
+                      </div>
+
+                      <div class="ab-job-card-title">${escapeHtml(job.title)}</div>
+                      <div class="ab-job-card-org">${escapeHtml(job.company_short)} · ${escapeHtml(job.office_name)} · ${fmtVi(dist.office_distance_km_display, 2)} km ước tính</div>
+
+                      ${
+                        job.soft_warnings && job.soft_warnings.length
+                          ? `<div style="margin-top:2px;"><span class="ab-pill ab-pill-xs pill-amber-soft">Thiếu yêu cầu tuyển dụng</span></div>`
+                          : ""
+                      }
+
+                      <div class="ab-job-card-metrics">
+                        <div>C1<strong>${fmtVi(cv.C1, 1)}%</strong></div>
+                        <div>C2<strong>${fmtVi(cv.C2, 2)} tr</strong></div>
+                        <div>C3<strong>${fmtVi(cv.C3, 0, 1)} km</strong></div>
+                        <div>C4<strong>${fmtVi(cv.C4, 2)}/10</strong></div>
+                      </div>
+                    </button>
+                  `;
+                })
+                .join("")}
+            </section>
+
+            ${
+              selectedJob
+                ? `<aside class="ab-card ab-desktop-inspector ab-stagger" style="--stagger-i:1;" aria-label="Phân tích chi tiết việc làm"><div class="ab-insp-shell">${renderJobInspector(selectedJob, top1Job)}</div></aside>`
+                : ""
+            }
+          </div>
+        `
       }
     `;
   }
 
   // =========================================================================
-  // TRANG 5: PHÒNG LAB MÔ PHỎNG WHAT-IF (CAREER LAB)
+  // SCREEN 5: PHÒNG LAB WHAT-IF (APPLE BENTO — TO BE AUDITED IN STEP 5)
   // =========================================================================
   function renderWhatIfPage() {
-    if (!state.dssResult.ahp.is_consistent) return renderAhpWarning("Mô phỏng What-If");
+    if (!state.dssResult.ahp.is_consistent) return renderAhpWarning("Phòng Lab What-If");
     const roadmap = state.dssResult.skill_gap_roadmap || [];
     const wif = state.whatIfResult;
     const comparisons = wif ? wif.comparison : [];
-    const hypotheticalMonths = state.whatIfInternMonths ?? state.student.internship_months;
+    const simEng = state.whatIfEnglishTier ?? state.student.english_tier;
+    const simMonths = state.whatIfInternMonths ?? state.student.internship_months;
 
     return `
-      <div class="stage-top-bar">
-        <div>
-          <div class="stage-eyebrow">Phân tích Độ nhạy & Lộ trình Học tập</div>
-          <h2 class="stage-title">Phòng Lab Mô phỏng What-If</h2>
-          <p class="stage-subtitle">Thử tích thêm kỹ năng hoặc nâng ngoại ngữ để xem những công việc nào sẽ mới đủ điều kiện mở khóa.</p>
+      <div class="ab-page-head">
+        <div class="ab-page-head-stack">
+          <h1 class="ab-page-title">Phòng Lab What-If</h1>
+          <p class="ab-page-sub">Mô phỏng nâng cao kỹ năng, ngoại ngữ và thực tập mà không làm thay đổi hồ sơ thật.</p>
         </div>
-        <button type="button" id="btn-reset-whatif" class="ios-btn ios-btn-secondary">
-          ↺ Đặt lại kịch bản gốc
+        <button id="btn-reset-whatif" type="button" class="ab-btn ab-btn-surface">
+          ${icon("refresh", "ab-icon-sm")}
+          <span>Đặt lại kịch bản gốc</span>
         </button>
       </div>
 
-      <div class="bento-grid">
-        <!-- Cột trái -->
-        <div class="bento-widget col-5">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c1">🧪</span>
-                Chọn Kỹ năng Giả định Học thêm
-              </div>
-              <div class="widget-desc">Mô phỏng bổ sung kỹ năng và xem tin nào mới đủ tất cả điều kiện.</div>
+      <div class="ab-grid ab-grid-12 ab-grid-lg">
+        <!-- Left 4 Cols -->
+        <section class="ab-card lg-span-4 lg-sticky ab-stagger" style="--stagger-i:0; display:flex; flex-direction:column; gap:16px;">
+          <div class="ab-card-head">
+            <div class="ab-card-title-group">
+              <span class="ab-card-icon icon-green">${icon("science")}</span>
+              <h2 class="ab-card-title">Giả định nâng cao hồ sơ</h2>
             </div>
-            <span class="ios-pill tone-c1">+${state.whatIfAddedSkillIds.size}</span>
+            <span class="ab-pill ab-pill-xs pill-green-soft mono">+${state.whatIfAddedSkillIds.size} KN</span>
           </div>
 
-          <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:18px;">
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <span class="ab-label" style="margin-bottom:0;">Kỹ năng từ lộ trình (tối đa 12)</span>
             ${
               roadmap.length === 0
-                ? `<div class="ios-field">Chưa có kỹ năng được đề xuất theo bộ lọc hiện tại.</div>`
+                ? `<div class="ab-subcard ab-page-sub">Chưa có kỹ năng thiếu đề xuất theo bộ lọc hiện tại.</div>`
                 : roadmap
                     .map((sk) => {
-                      const added = state.whatIfAddedSkillIds.has(Number(sk.skill_id));
+                      const active = state.whatIfAddedSkillIds.has(Number(sk.skill_id));
                       return `
-                      <button type="button" class="ios-skill-pill btn-whatif-pill ${added ? "selected" : ""}" data-skill-id="${sk.skill_id}"
-                        aria-pressed="${added}" style="width:100%; text-align:left;">
-                        <span class="skill-check-circle" aria-hidden="true">${added ? "✓" : "+"}</span>
-                        <span>
-                          <span style="display:block; font-weight:700;">${escapeHtml(sk.skill_name)}</span>
-                          <span style="display:block; font-size:11px;">
+                        <button type="button" class="ab-whatif-skill-btn btn-whatif-pill ${active ? "active" : ""}" data-skill-id="${sk.skill_id}" aria-pressed="${active}">
+                          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                            <span style="font-size:12.5px; font-weight:700;" class="${active ? "txt-green" : "txt-ink"}">${active ? "✓ " : "+ "}${escapeHtml(sk.skill_name)}</span>
+                            <span class="mono txt-muted" style="font-size:11px; font-weight:600; white-space:nowrap; flex-shrink:0;">${sk.unlocks_mandatory_jobs} bắt buộc</span>
+                          </div>
+                          <div class="txt-muted" style="font-size:11px; margin-top:2px;">
                             Bắt buộc ở <strong>${sk.unlocks_mandatory_jobs}</strong> tin · Ưu tiên ở ${sk.boosts_optional_jobs} tin
-                          </span>
-                        </span>
-                      </button>
-                    `;
+                          </div>
+                        </button>
+                      `;
                     })
                     .join("")
             }
           </div>
 
-          <div class="ios-form-grid">
-            <div class="ios-field full">
-              <label for="sel-whatif-eng">BẬC NGOẠI NGỮ GIẢ ĐỊNH (GỐC: BẬC ${state.student.english_tier})</label>
-              <select id="sel-whatif-eng" class="ios-select">
-                ${ENGLISH_TIERS.map(
-                  (e) => `<option value="${e.tier}" ${Number(state.whatIfEnglishTier || state.student.english_tier) === e.tier ? "selected" : ""}>${e.label}</option>`
-                ).join("")}
-              </select>
+          <div class="ab-range-box">
+            <div class="ab-range-head">
+              <label for="inp-whatif-eng" class="txt-muted" style="font-weight:500;">Bậc ngoại ngữ (gốc: Bậc ${state.student.english_tier})</label>
+              <strong id="whatif-eng-value" class="mono">${escapeHtml(getEnglishShort(simEng))}</strong>
             </div>
-            <div class="ios-field full">
-              <label for="inp-whatif-exp"><span>KINH NGHIỆM GIẢ ĐỊNH (GỐC: ${state.student.internship_months} THÁNG)</span> <strong id="whatif-exp-value">${hypotheticalMonths} tháng</strong></label>
-              <input id="inp-whatif-exp" type="range" min="0" max="${Math.max(24, state.student.internship_months)}" step="1" value="${hypotheticalMonths}" class="ios-range" />
-            </div>
-          </div>
-        </div>
-
-        <!-- Cột phải -->
-        <div class="bento-widget col-7">
-          <div class="widget-head">
-            <div>
-              <div class="widget-title">
-                <span class="widget-icon-pill tone-c2">🚀</span>
-                Biến động Thứ hạng & Việc làm Mới Đủ Điều Kiện
-              </div>
-              <div class="widget-desc">
-                Việc đủ điều kiện trước và sau <strong>${wif ? wif.baseline_eligible_count : 0}</strong> →
-                <strong style="color:var(--ios-success);">${wif ? wif.simulated_eligible_count : 0} vị trí</strong>
-              </div>
-            </div>
-            ${
-              wif && wif.newly_eligible_count > 0
-                ? `<span class="ios-pill pill-success">🆕 +${wif.newly_eligible_count} Mới đủ điều kiện</span>`
-                : ""
-            }
+            <input id="inp-whatif-eng" type="range" min="1" max="6" step="1" value="${simEng}" class="ab-range ab-range-green" />
           </div>
 
-          <div class="ios-table-wrap">
-            <table class="ios-table">
-              <thead>
-                <tr>
-                  <th>Hạng mới</th>
-                  <th>Trạng thái</th>
-                  <th style="text-align:left;">Vị trí & Văn phòng</th>
-                  <th>C1 Kỹ năng</th>
-                  <th>Khoảng cách</th>
-                  <th>C* (Cũ → Mới)</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${comparisons.length === 0 ? '<tr><td colspan="6">Kịch bản này chưa có việc đủ điều kiện.</td></tr>' : comparisons
-                  .map((row) => {
-                    let badge = `<span class="ios-pill pill-neutral">Giữ #${row.new_rank}</span>`;
-                    if (row.newly_eligible) {
-                      badge = `<span class="ios-pill pill-success">🆕 Mới đủ điều kiện</span>`;
-                    } else if (row.rank_delta > 0) {
-                      badge = `<span class="ios-pill tone-c1">▲ +${row.rank_delta} bậc (từ #${row.old_rank})</span>`;
-                    } else if (row.rank_delta < 0) {
-                      badge = `<span class="ios-pill tone-c3">▼ -${Math.abs(row.rank_delta)} bậc (từ #${row.old_rank})</span>`;
-                    }
-                    return `
-                    <tr>
-                      <td style="font-weight:800;">#${row.new_rank}</td>
-                      <td>${badge}</td>
-                      <td style="text-align:left;">
-                        <div style="font-weight:700;">${escapeHtml(row.title)}</div>
-                        <div style="font-size:11px; color:var(--ios-text-muted);">${escapeHtml(row.office_name)} • ${row.work_mode}</div>
-                      </td>
-                      <td>
-                        ${row.old_skill_score !== null ? row.old_skill_score + "%" : "—"} →
-                        <strong style="color:var(--c1-color);">${row.new_skill_score}%</strong>
-                      </td>
-                      <td>${row.distance_km} km <span class="est-badge">Ước tính</span></td>
-                      <td>
-                        ${row.old_c_star !== null ? row.old_c_star.toFixed(3) : "—"} →
-                        <strong>${row.new_c_star.toFixed(3)}</strong>
-                      </td>
-                    </tr>
-                  `;
-                  })
-                  .join("")}
-              </tbody>
-            </table>
+          <div class="ab-range-box">
+            <div class="ab-range-head">
+              <label for="inp-whatif-exp" class="txt-muted" style="font-weight:500;">Thực tập (gốc: ${state.student.internship_months} tháng)</label>
+              <strong id="whatif-exp-value" class="mono">${simMonths} tháng</strong>
+            </div>
+            <input id="inp-whatif-exp" type="range" min="0" max="${Math.max(24, state.student.internship_months)}" step="1" value="${simMonths}" class="ab-range ab-range-green" />
           </div>
+        </section>
+
+        <!-- Right 8 Cols -->
+        <div class="ab-col-stack lg-span-8">
+          <div class="ab-kpi3-grid">
+            <div class="ab-kpi-box ab-stagger" style="--stagger-i:1;">
+              <div class="ab-label" style="margin-bottom:0;">Trước mô phỏng</div>
+              <div class="ab-kpi-box-val txt-ink">${wif ? wif.baseline_eligible_count : 0}</div>
+            </div>
+            <div class="ab-kpi-box ab-stagger" style="--stagger-i:2;">
+              <div class="ab-label" style="margin-bottom:0;">Sau mô phỏng</div>
+              <div class="ab-kpi-box-val txt-green">${wif ? wif.simulated_eligible_count : 0}</div>
+            </div>
+            <div class="ab-kpi-box ab-stagger" style="--stagger-i:3;">
+              <div class="ab-label" style="margin-bottom:0;">Mới đủ điều kiện</div>
+              <div class="ab-kpi-box-val txt-blue">${wif && wif.newly_eligible_count > 0 ? `+${wif.newly_eligible_count}` : "0"}</div>
+            </div>
+          </div>
+
+          <section class="ab-card ab-stagger" style="--stagger-i:4; display:flex; flex-direction:column; gap:14px;">
+            <div class="ab-card-head">
+              <h2 class="ab-card-title">Biến động thứ hạng (tối đa 30 tin đầu)</h2>
+              <span class="ab-page-sub">Kịch bản chỉ chạy trên bộ nhớ</span>
+            </div>
+
+            <div class="ab-table-wrap">
+              <table class="ab-table">
+                <thead>
+                  <tr>
+                    <th>Hạng mới</th>
+                    <th>Trạng thái</th>
+                    <th>Vị trí &amp; Văn phòng</th>
+                    <th class="num">Khoảng cách</th>
+                    <th class="num">C1 cũ → mới</th>
+                    <th class="num">C* cũ → mới</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${
+                    comparisons.length === 0
+                      ? `<tr><td colspan="6" style="text-align:center; padding:24px;" class="txt-muted">Kịch bản này chưa có việc đủ điều kiện.</td></tr>`
+                      : comparisons
+                          .map((row) => {
+                            let badge = `<span class="ab-pill ab-pill-xs pill-neutral">Giữ #${row.new_rank}</span>`;
+                            if (row.newly_eligible) {
+                              badge = `<span class="ab-pill ab-pill-xs pill-blue-soft">Mới đủ ĐK</span>`;
+                            } else if (row.rank_delta > 0) {
+                              badge = `<span class="ab-pill ab-pill-xs pill-green-soft">▲ Tăng +${row.rank_delta} (#${row.old_rank})</span>`;
+                            } else if (row.rank_delta < 0) {
+                              badge = `<span class="ab-pill ab-pill-xs pill-amber-soft">▼ Giảm ${Math.abs(row.rank_delta)} (#${row.old_rank})</span>`;
+                            }
+                            return `
+                              <tr>
+                                <td class="mono" style="font-weight:700;">#${row.new_rank}</td>
+                                <td>${badge}</td>
+                                <td>
+                                  <div style="font-weight:600;"><span class="mono txt-muted" style="font-size:11px;">${escapeHtml(row.job_code)}</span> · ${escapeHtml(row.title)}</div>
+                                  <div class="txt-muted" style="font-size:11px;">${escapeHtml(row.company_short)} · ${escapeHtml(row.office_name)} (${escapeHtml(row.work_mode)})</div>
+                                </td>
+                                <td class="num txt-muted">${fmtVi(row.distance_km, 1)} km</td>
+                                <td class="num">
+                                  <span class="txt-muted">${row.old_skill_score !== null ? fmtVi(row.old_skill_score, 1) + "%" : "—"}</span> →
+                                  <strong class="txt-crimson">${fmtVi(row.new_skill_score, 1)}%</strong>
+                                </td>
+                                <td class="num">
+                                  <span class="txt-muted">${row.old_c_star !== null ? fmtVi(row.old_c_star, 4) : "—"}</span> →
+                                  <strong>${fmtVi(row.new_c_star, 4)}</strong>
+                                </td>
+                              </tr>
+                            `;
+                          })
+                          .join("")
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </div>
     `;
   }
 
   // =========================================================================
-  // TRANG 6: CHI TIẾT TOÁN HỌC (MATH INSPECTOR)
+  // SCREEN 6: CHI TIẾT TOÁN HỌC (APPLE BENTO — TO BE AUDITED IN STEP 5)
   // =========================================================================
   function renderMathPage() {
-    if (!state.dssResult.ahp.is_consistent) return renderAhpWarning("Chi tiết toán học");
+    if (!state.dssResult.ahp.is_consistent) return renderAhpWarning("Chi tiết toán học TOPSIS & SAW");
     const m = state.dssResult.topsis_matrices;
+    const ahp = state.dssResult.ahp;
     const rows = m.inspector_rows || [];
     const codes = m.criteria_codes || ["C1", "C2", "C3", "C4"];
+    const totalRanked = state.dssResult.total_ranked || rows.length;
 
     return `
-      <div class="stage-top-bar">
-        <div>
-          <div class="stage-eyebrow">Giải trình Thuật toán Minh bạch (White-box DSS)</div>
-          <h2 class="stage-title">Công thức & Ma trận Trung gian TOPSIS / SAW</h2>
-          <p class="stage-subtitle">Toàn bộ các bước chuẩn hóa Euclid, nhân trọng số AHP, giải pháp lý tưởng A+/A- và đối chiếu thứ hạng SAW.</p>
-        </div>
+      <div class="ab-page-head">
+        <h1 class="ab-page-title">Chi tiết toán học TOPSIS &amp; SAW</h1>
+        <span class="ab-pill pill-green-soft mono">
+          CR = ${fmtVi(ahp.cr * 100, 1)}% · Hiển thị ${rows.length} / ${totalRanked} hàng
+        </span>
       </div>
 
-      <div class="bento-grid">
-        <div class="bento-widget col-12">
-          <div class="crit-bento-pills" style="margin-top:0;">
-            <div class="crit-pill-box tone-c1">
-              <div class="cp-label">C1 — KỸ NĂNG (+)</div>
-              <div style="font-size:12px; font-weight:700; margin-top:4px;">100 × Σ(w_k·x_k) / Σ(w_k)</div>
+      <div class="ab-col-stack">
+        <!-- 4 Criteria Formulas -->
+        <div class="ab-formula-grid">
+          <div class="ab-card ab-stagger" style="--stagger-i:0; padding:18px 20px;">
+            <div class="ab-card-head" style="margin-bottom:6px;">
+              <span style="font-size:12.5px; font-weight:700;">C1 · Kỹ năng (%)</span>
+              <span class="ab-pill ab-pill-xs pill-green-soft">BENEFIT</span>
             </div>
-            <div class="crit-pill-box tone-c2">
-              <div class="cp-label">C2 — LƯƠNG TB (+)</div>
-              <div style="font-size:12px; font-weight:700; margin-top:4px;">(salary_min + salary_max) / 2</div>
-            </div>
-            <div class="crit-pill-box tone-c3">
-              <div class="cp-label">C3 — KHOẢNG CÁCH (-)</div>
-              <div style="font-size:12px; font-weight:700; margin-top:4px;">Haversine × 1,25 (Remote = 0)</div>
-            </div>
-            <div class="crit-pill-box tone-c4">
-              <div class="cp-label">C4 — HỒ SƠ (+)</div>
-              <div style="font-size:12px; font-weight:700; margin-top:4px;">0,2NN + 0,25KN + 0,15GPA + 0,4Ngành</div>
-            </div>
+            <div class="mono txt-muted" style="font-size:11.5px;">100 × Σw_có / Σw_yêu_cầu</div>
           </div>
-          <p class="widget-desc" style="margin-top:12px;">
-            TOPSIS: rᵢⱼ = xᵢⱼ / √Σxᵢⱼ² · vᵢⱼ = wⱼrᵢⱼ · Dᵢ⁺/Dᵢ⁻ là khoảng cách Euclid đến A⁺/A⁻ · C*ᵢ = Dᵢ⁻ / (Dᵢ⁺ + Dᵢ⁻).
-            SAW cộng các điểm chuẩn hóa min–max sau khi nhân trọng số.
-          </p>
+          <div class="ab-card ab-stagger" style="--stagger-i:1; padding:18px 20px;">
+            <div class="ab-card-head" style="margin-bottom:6px;">
+              <span style="font-size:12.5px; font-weight:700;">C2 · Lương (tr)</span>
+              <span class="ab-pill ab-pill-xs pill-green-soft">BENEFIT</span>
+            </div>
+            <div class="mono txt-muted" style="font-size:11.5px;">(salary_min + salary_max) / 2</div>
+          </div>
+          <div class="ab-card ab-stagger" style="--stagger-i:2; padding:18px 20px;">
+            <div class="ab-card-head" style="margin-bottom:6px;">
+              <span style="font-size:12.5px; font-weight:700;">C3 · Đi lại (km)</span>
+              <span class="ab-pill ab-pill-xs pill-amber-soft">COST</span>
+            </div>
+            <div class="mono txt-muted" style="font-size:11.5px;">0 nếu Remote; Haversine×1,25</div>
+          </div>
+          <div class="ab-card ab-stagger" style="--stagger-i:3; padding:18px 20px;">
+            <div class="ab-card-head" style="margin-bottom:6px;">
+              <span style="font-size:12.5px; font-weight:700;">C4 · Hồ sơ (/10)</span>
+              <span class="ab-pill ab-pill-xs pill-green-soft">BENEFIT</span>
+            </div>
+            <div class="mono txt-muted" style="font-size:11.5px;">0,2NN + 0,25KN + 0,15GPA + 0,4Ngành</div>
+          </div>
         </div>
 
-        <div class="bento-widget col-12">
-          <div class="widget-head">
-            <div class="widget-title">1. Mẫu số Chuẩn Euclid, Trọng số AHP (W) và Giải pháp Lý tưởng (A+, A-)</div>
+        <!-- Vectors Summary -->
+        <section class="ab-card ab-stagger" style="--stagger-i:4; display:flex; flex-direction:column; gap:14px;">
+          <div class="ab-card-head">
+            <h2 class="ab-card-title">Tham số chuẩn hóa &amp; Phương án lý tưởng</h2>
+            <span class="ab-page-sub">rᵢⱼ = xᵢⱼ / √Σxᵢⱼ² · vᵢⱼ = wⱼrᵢⱼ · C*ᵢ = Dᵢ⁻ / (Dᵢ⁺ + Dᵢ⁻)</span>
           </div>
-          <div class="ios-table-wrap">
-            <table class="ios-table">
+          <div class="ab-table-wrap">
+            <table class="ab-table ab-table-sticky-id">
               <thead>
                 <tr>
-                  <th style="text-align:left;">Tham số</th>
-                  ${codes.map((c, idx) => `<th>${c} (${m.criteria_types[idx]})</th>`).join("")}
+                  <th>Vector</th>
+                  ${codes.map((c, idx) => `<th class="num">${c} (${CRIT_META[c].short} · ${m.criteria_types[idx]})</th>`).join("")}
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td style="text-align:left; font-weight:700;">Chuẩn cột √(Σ x_ij²)</td>
-                  ${m.column_norms.map((v) => `<td>${Number(v).toFixed(4)}</td>`).join("")}
+                  <td class="nowrap" style="font-weight:600;">Chuẩn cột Euclid ||X_j||</td>
+                  ${m.column_norms.map((v) => `<td class="num">${fmtVi(v, 4)}</td>`).join("")}
                 </tr>
                 <tr>
-                  <td style="text-align:left; font-weight:700;">Trọng số AHP (w_j)</td>
-                  ${m.weights.map((w) => `<td style="font-weight:800; color:var(--c1-color);">${Number(w).toFixed(4)}</td>`).join("")}
+                  <td class="nowrap" style="font-weight:600;">Trọng số AHP (W)</td>
+                  ${m.weights.map((w, idx) => `<td class="num ${CRIT_META[codes[idx]].txt}" style="font-weight:700;">${fmtVi(w, 4)}</td>`).join("")}
                 </tr>
                 <tr>
-                  <td style="text-align:left; font-weight:700; color:var(--ios-success);">Lý tưởng tốt (A+)</td>
-                  ${codes.map((_, i) => `<td style="font-weight:700; color:var(--ios-success);">${m.ideal_best[i] == null ? "—" : Number(m.ideal_best[i]).toFixed(6)}</td>`).join("")}
+                  <td class="nowrap txt-green" style="font-weight:600;">Lý tưởng tốt (A+)</td>
+                  ${codes.map((_, i) => `<td class="num txt-green">${m.ideal_best[i] == null ? "—" : fmtVi(m.ideal_best[i], 6)}</td>`).join("")}
                 </tr>
                 <tr>
-                  <td style="text-align:left; font-weight:700; color:var(--ios-danger);">Lý tưởng xấu (A-)</td>
-                  ${codes.map((_, i) => `<td style="font-weight:700; color:var(--ios-danger);">${m.ideal_worst[i] == null ? "—" : Number(m.ideal_worst[i]).toFixed(6)}</td>`).join("")}
+                  <td class="nowrap txt-crimson" style="font-weight:600;">Lý tưởng xấu (A−)</td>
+                  ${codes.map((_, i) => `<td class="num txt-crimson">${m.ideal_worst[i] == null ? "—" : fmtVi(m.ideal_worst[i], 6)}</td>`).join("")}
                 </tr>
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
 
-        <div class="bento-widget col-12">
-          <div class="widget-head">
-            <div class="widget-title">2. Ma trận X, R, V và kết quả TOPSIS / SAW</div>
+        <!-- Detailed X, R, V & Ranking Table -->
+        <section class="ab-card ab-stagger" style="--stagger-i:5; display:flex; flex-direction:column; gap:14px;">
+          <div class="ab-card-head">
+            <h2 class="ab-card-title">Bảng ma trận X, R, V &amp; Xếp hạng đối chiếu</h2>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <span class="ab-page-sub">Cuộn ngang để xem đầy đủ cột</span>
+              <button id="btn-math-toggle-cols" type="button" class="ab-btn ab-btn-sm ab-btn-surface">
+                ${state.mathExpandedCols ? "Thu gọn cột R, V" : "Hiện đầy đủ X, R, V"}
+              </button>
+            </div>
           </div>
-          <div class="ios-table-wrap">
-            <table class="ios-table">
+
+          <div class="ab-table-wrap">
+            <table class="ab-table ab-table-sticky-id">
               <thead>
                 <tr>
                   <th>Hạng</th>
                   <th>Mã tin</th>
-                  <th style="text-align:left;">Vị trí & Văn phòng</th>
-                  ${codes.map((c) => `<th>${c}</th>`).join("")}
-                  ${codes.map((c) => `<th>r_${c}</th>`).join("")}
-                  ${codes.map((c) => `<th>v_${c}</th>`).join("")}
-                  <th>D+</th>
-                  <th>D-</th>
-                  <th>C*</th>
-                  <th>SAW</th>
-                  <th>Hạng SAW</th>
+                  <th>Vị trí &amp; Văn phòng</th>
+                  ${
+                    state.mathExpandedCols
+                      ? `${codes.map((c) => `<th class="num">${c}</th>`).join("")}${codes.map((c) => `<th class="num">r_${c}</th>`).join("")}${codes.map((c) => `<th class="num">v_${c}</th>`).join("")}`
+                      : `<th class="num">X (C1..C4)</th>`
+                  }
+                  <th class="num">D+</th>
+                  <th class="num">D−</th>
+                  <th class="num">C* (TOPSIS)</th>
+                  <th class="num">SAW</th>
                 </tr>
               </thead>
               <tbody>
-                ${rows.length === 0 ? `<tr><td colspan="${8 + 3 * codes.length}">Chưa có việc đủ điều kiện để lập ma trận TOPSIS.</td></tr>` : rows
-                  .map(
-                    (r) => `
-                  <tr>
-                    <td style="font-weight:800;">#${r.rank}</td>
-                    <td><code>${r.job_code}</code></td>
-                    <td style="text-align:left; font-weight:600;">${escapeHtml(r.title)} (${escapeHtml(r.office_name)})</td>
-                    ${r.raw.map((v) => `<td>${Number(v).toFixed(2)}</td>`).join("")}
-                    ${r.normalized.map((v) => `<td>${Number(v).toFixed(4)}</td>`).join("")}
-                    ${r.weighted.map((v) => `<td style="font-family:monospace;">${Number(v).toFixed(4)}</td>`).join("")}
-                    <td style="color:var(--ios-danger);">${r.d_plus.toFixed(4)}</td>
-                    <td style="color:var(--ios-success);">${r.d_minus.toFixed(4)}</td>
-                    <td style="font-weight:800; color:var(--c1-color);">${r.c_star.toFixed(4)}</td>
-                    <td>${r.saw_score.toFixed(4)}</td>
-                    <td>#${r.saw_rank}</td>
-                  </tr>
-                `
-                  )
-                  .join("")}
+                ${
+                  rows.length === 0
+                    ? `<tr><td colspan="${state.mathExpandedCols ? 7 + 3 * codes.length : 8}" style="text-align:center; padding:24px;" class="txt-muted">Chưa có việc đủ điều kiện để lập ma trận TOPSIS.</td></tr>`
+                    : rows
+                        .map(
+                          (r) => `
+                          <tr>
+                            <td class="mono nowrap ${r.rank === 1 ? "txt-crimson" : "txt-ink"}" style="font-weight:700;">#${r.rank}</td>
+                            <td class="mono nowrap" style="font-weight:700;">${escapeHtml(r.job_code)}</td>
+                            <td style="white-space:nowrap;">
+                              <div style="font-weight:600;">${escapeHtml(r.title)}</div>
+                              <div class="txt-muted" style="font-size:11px;">${escapeHtml(r.office_name)}</div>
+                            </td>
+                            ${
+                              state.mathExpandedCols
+                                ? `${r.raw.map((v) => `<td class="num">${fmtVi(v, 2)}</td>`).join("")}${r.normalized.map((v) => `<td class="num txt-muted">${fmtVi(v, 4)}</td>`).join("")}${r.weighted.map((v) => `<td class="num">${fmtVi(v, 4)}</td>`).join("")}`
+                                : `<td class="num">[${r.raw.map((v) => fmtVi(v, 2)).join(" · ")}]</td>`
+                            }
+                            <td class="num txt-crimson">${fmtVi(r.d_plus, 4)}</td>
+                            <td class="num txt-green">${fmtVi(r.d_minus, 4)}</td>
+                            <td class="num ${r.rank === 1 ? "txt-crimson" : "txt-ink"}" style="font-weight:700;">${fmtVi(r.c_star, 4)}</td>
+                            <td class="num">${fmtVi(r.saw_score, 3)} (#${r.saw_rank})</td>
+                          </tr>
+                        `
+                        )
+                        .join("")
+                }
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       </div>
     `;
   }
 
   // =========================================================================
-  // iOS SHEET MODAL CHO DANH SÁCH TIN BỊ LOẠI
+  // FOCUS RESTORATION & SHEET LIFECYCLE
   // =========================================================================
-  function renderSheet(title, subtitle, body, className = "") {
-    return `
-      <dialog id="active-sheet" class="sheet-dialog ${className}" aria-labelledby="sheet-title">
-        <div class="ios-sheet">
-          <div class="sheet-grabber" aria-hidden="true"></div>
-          <div class="sheet-header">
-            <div>
-              <h3 id="sheet-title">${escapeHtml(title)}</h3>
-              <p class="widget-desc">${escapeHtml(subtitle)}</p>
-            </div>
-            <button type="button" class="ios-btn ios-btn-secondary ios-btn-sm" data-sheet-close autofocus>Đóng</button>
-          </div>
-          <div class="sheet-body">${body}</div>
-        </div>
-      </dialog>
-    `;
-  }
-
-  function renderAhpWarning(title = "Cần chỉnh trọng số AHP") {
-    const cr = (state.dssResult.ahp.cr * 100).toFixed(1);
-    return `
-      <section class="bento-widget" role="status">
-        <h2 class="widget-title">${title}</h2>
-        <p class="widget-desc" style="margin:8px 0 12px;">CR đang ở mức ${cr}%. Đưa CR xuống dưới 10% để xem kết quả xếp hạng.</p>
-        <button type="button" class="ios-btn ios-btn-primary btn-goto-page" data-page="ahp">Cân chỉnh AHP</button>
-      </section>
-    `;
-  }
-
-  function renderRejectedSheetModal() {
-    const fr = state.dssResult.filter_report;
-    const nonZeroReasons = Object.entries(fr.reason_counts || {}).filter(([, cnt]) => cnt > 0);
-    const samples = fr.rejected_jobs_sample || [];
-    const subtitle = samples.length < fr.rejected_count
-      ? `Đang hiển thị ${samples.length} trong ${fr.rejected_count} tin bị loại.`
-      : "Lý do cụ thể của từng tin bị loại.";
-
-    return renderSheet(`${fr.rejected_count} tin chưa đủ điều kiện`, subtitle, `
-            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px;">
-              ${nonZeroReasons
-                .map(
-                  ([code, cnt]) => `
-                <span class="ios-pill pill-danger">
-                  ${escapeHtml(fr.reason_labels[code] || code)}: <strong>${cnt} tin</strong>
-                </span>
-              `
-                )
-                .join("")}
-            </div>
-
-            <div class="ios-table-wrap">
-              <table class="ios-table">
-                <thead>
-                  <tr>
-                    <th>Mã tin</th>
-                    <th style="text-align:left;">Vị trí & Văn phòng</th>
-                    <th>Hình thức</th>
-                    <th>Khoảng cách</th>
-                    <th style="text-align:left;">Lý do cụ thể bị loại</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${samples
-                    .map(
-                      (rj) => `
-                    <tr>
-                      <td><code>${escapeHtml(rj.job_code)}</code></td>
-                      <td style="text-align:left; font-weight:700;">${escapeHtml(rj.title)} (${escapeHtml(rj.office_name)})</td>
-                      <td>${rj.work_mode}</td>
-                      <td>${rj.distance_km} km <span class="est-badge">Ước tính</span></td>
-                      <td style="text-align:left; color:var(--ios-danger);">${rj.reasons_text.map(escapeHtml).join("; ")}</td>
-                    </tr>
-                  `
-                    )
-                    .join("")}
-                </tbody>
-              </table>
-            </div>
-    `);
-  }
-
-  function renderActiveSheet() {
-    if (state.openSheet === "rejected") return renderRejectedSheetModal();
-    if (state.openSheet === "job") {
-      const jobs = state.dssResult.ranked_jobs;
-      const job = jobs.find((item) => item.id === state.selectedJobId);
-      if (job) return renderSheet(job.title, job.full_office_address, renderJobInspector(job, jobs[0]), "job-detail-sheet");
-    }
-    return "";
-  }
-
   function controlSelector(element) {
     if (!element || !element.closest("#dss-app-root")) return null;
     if (element.id) return `#${CSS.escape(element.id)}`;
@@ -2091,25 +2677,59 @@
     for (const key of ["skill-id", "job-id", "preset", "cat", "mode", "lv", "kw", "page"]) {
       const value = element.getAttribute(`data-${key}`);
       if (value === null) continue;
-      const group = element.closest(".ios-mobile-dock") ? ".ios-mobile-dock " :
-        element.closest(".ios-sidebar") ? ".ios-sidebar " : "#main-content ";
+      const group = element.closest(".ab-bottom-nav")
+        ? ".ab-bottom-nav "
+        : element.closest(".ab-topnav")
+        ? ".ab-topnav "
+        : "#main-content ";
       return `${group}${element.localName}[data-${key}="${CSS.escape(value)}"]`;
     }
     return null;
   }
 
-  function showSheet(kind, opener) {
+  function showSheet(kind, opener, extraJobId = null) {
+    state.closingSheet = false;
     state.openSheet = kind;
+    state.sheetJobId = extraJobId;
     state.sheetOpener = controlSelector(opener);
-    renderApp();
+    syncSheetPortal(true);
+  }
+
+  function unmountSheetImmediate() {
+    const portal = document.getElementById("ab-sheet-portal");
+    if (portal) portal.innerHTML = "";
+    state.openSheet = null;
+    state.closingSheet = false;
+    state.sheetJobId = null;
+    state.lastRenderedSheetKey = null;
   }
 
   function closeSheet() {
+    if (state.closingSheet) return;
     const opener = state.sheetOpener;
-    state.openSheet = null;
+    const dialog = document.getElementById("active-sheet");
     state.sheetOpener = null;
-    renderApp();
-    if (opener) document.querySelector(opener)?.focus({ preventScroll: true });
+
+    const finalize = () => {
+      if (dialog && dialog.open) {
+        try {
+          dialog.close();
+        } catch {
+          // ignore
+        }
+      }
+      unmountSheetImmediate();
+      if (opener) document.querySelector(opener)?.focus({ preventScroll: true });
+    };
+
+    if (!dialog || !dialog.open || prefersReducedMotion()) {
+      finalize();
+      return;
+    }
+
+    state.closingSheet = true;
+    dialog.classList.add("is-closing");
+    window.setTimeout(finalize, 165);
   }
 
   function updatePairwiseValue(row, col, value) {
@@ -2120,18 +2740,31 @@
 
   function updateAhpPreview(slider, row, col, value) {
     const criteria = state.dssResult.criteria;
-    const summary = formatPairwiseSummary(value, criteria[row].short_name, criteria[col].short_name);
+    const summary = formatPairwiseSummary(
+      value,
+      `${criteria[row].code} (${criteria[row].short_name})`,
+      `${criteria[col].code} (${criteria[col].short_name})`
+    );
     slider.setAttribute("aria-valuetext", summary);
-    slider.closest(".ahp-pair-card").querySelector(".pairwise-summary").textContent = summary;
+    const pairCard = slider.closest(".ahp-pair-item");
+    if (pairCard) {
+      const sumEl = pairCard.querySelector(".pairwise-summary");
+      const valEl = pairCard.querySelector(".pair-ratio-val");
+      if (sumEl) sumEl.textContent = summary;
+      if (valEl) valEl.textContent = formatRatioShort(value);
+    }
 
     const preview = window.DSSClientEngine.calculateAHP(state.ahpMatrix, criteria.map((item) => item.code));
     const template = document.createElement("template");
     template.innerHTML = renderAhpPage(preview);
     for (const name of ["summary", "matrix"]) {
       const selector = `[data-ahp-live="${name}"]`;
-      document.querySelector(selector).replaceWith(template.content.querySelector(selector));
+      const existing = document.querySelector(selector);
+      const next = template.content.querySelector(selector);
+      if (existing && next) existing.replaceWith(next);
     }
-    document.querySelector("[data-ahp-apply]").disabled = !preview.is_consistent;
+    const modeTag = document.getElementById("ahp-mode-tag");
+    if (modeTag) modeTag.textContent = preview.is_consistent ? "Ma trận tùy chỉnh" : "Ma trận mâu thuẫn";
     document.querySelectorAll(".persona-bento-card.active").forEach((card) => {
       card.classList.remove("active");
       card.setAttribute("aria-pressed", "false");
@@ -2139,52 +2772,356 @@
   }
 
   // =========================================================================
-  // MAIN SHELL RENDER & EVENTS
+  // PERSISTENT SHELL, SLIDING NAV GLIDER & MODAL PORTAL
+  // =========================================================================
+  function getNavItems() {
+    const res = state.dssResult;
+    const stu = res.student;
+    const fr = res.filter_report;
+    const ahp = res.ahp;
+    return [
+      { id: "overview", icon: "grid", label: "Tổng quan", badge: "", badgeCls: "" },
+      { id: "profile", icon: "person", label: "Hồ sơ", badge: `${(stu.skill_ids || []).length}`, badgeCls: "" },
+      {
+        id: "ahp",
+        icon: "tune",
+        label: "Trọng số",
+        badge: !ahp.is_consistent ? "CR!" : "",
+        badgeCls: !ahp.is_consistent ? "warn" : "",
+      },
+      { id: "jobs", icon: "work", label: "Gợi ý", badge: `${fr.eligible_count}`, badgeCls: "" },
+      {
+        id: "whatif",
+        icon: "science",
+        label: "What-If",
+        badge: state.whatIfResult && state.whatIfResult.newly_eligible_count > 0 ? `+${state.whatIfResult.newly_eligible_count}` : "",
+        badgeCls: "positive",
+      },
+      { id: "math", icon: "functions", label: "Toán học", badge: "", badgeCls: "" },
+    ];
+  }
+
+  function positionNavGlider(animate = true) {
+    const nav = document.querySelector(".ab-topnav");
+    const glider = nav?.querySelector(".ab-nav-glider");
+    const activeBtn = nav?.querySelector(".ab-topnav-btn.active");
+    if (!nav || !glider || !activeBtn) return;
+
+    const width = activeBtn.offsetWidth;
+    const left = activeBtn.offsetLeft;
+    if (width <= 0) return;
+
+    if (!animate || prefersReducedMotion()) {
+      glider.classList.add("no-anim");
+    } else {
+      glider.classList.remove("no-anim");
+    }
+
+    glider.style.width = `${width}px`;
+    glider.style.transform = `translate3d(${left}px, 0, 0)`;
+    glider.classList.add("ready");
+
+    if (!animate) {
+      requestAnimationFrame(() => glider.classList.remove("no-anim"));
+    }
+  }
+
+  function ensureShellMounted(root) {
+    if (state.shellMounted && document.getElementById("main-content")) return;
+    const navItems = getNavItems();
+
+    root.innerHTML = `
+      <div class="ab-shell">
+        <header class="ab-topbar">
+          <div class="ab-topbar-inner">
+            <button type="button" class="ab-brand" data-shell-page="overview" aria-label="Về trang Tổng quan HUST CareerDSS">
+              <span class="ab-brand-mark" aria-hidden="true">H</span>
+              <span class="ab-brand-name">CareerDSS</span>
+            </button>
+
+            <nav class="ab-topnav has-glider" aria-label="Điều hướng chính">
+              <span class="ab-nav-glider" aria-hidden="true"></span>
+              ${navItems
+                .map(
+                  (item) => `
+                  <button
+                    type="button"
+                    class="ab-topnav-btn"
+                    data-page="${item.id}"
+                    data-shell-page="${item.id}"
+                    aria-current="false"
+                  >
+                    <span>${item.label}</span>
+                    <span class="ab-nav-count" data-nav-badge="${item.id}" style="display:none;"></span>
+                  </button>
+                `
+                )
+                .join("")}
+            </nav>
+
+            <div class="ab-top-actions">
+              <select
+                id="header-student-select"
+                class="ab-profile-select profile-select-control"
+                aria-label="Chọn hồ sơ sinh viên"
+              ></select>
+
+              <button
+                type="button"
+                id="btn-topbar-create"
+                class="ab-icon-circle primary btn-create-profile"
+                aria-label="Tạo hồ sơ mới"
+                title="Tạo hồ sơ mới"
+              >
+                ${icon("add", "ab-icon-sm")}
+              </button>
+
+              <button
+                type="button"
+                id="btn-theme-toggle"
+                class="ab-icon-circle subtle btn-theme-toggle"
+                aria-label="Chuyển sang chế độ tối"
+                title="Chuyển sang chế độ tối"
+              >
+                ${icon("moon", "ab-icon-sm")}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main id="main-content" class="ab-main"></main>
+
+        <nav class="ab-bottom-nav" aria-label="Điều hướng nhanh">
+          ${navItems
+            .map(
+              (item) => `
+              <button
+                type="button"
+                class="ab-tab-btn"
+                data-page="${item.id}"
+                data-shell-page="${item.id}"
+                aria-current="false"
+              >
+                ${icon(item.icon, "ab-icon-md")}
+                <span>${item.label}</span>
+              </button>
+            `
+            )
+            .join("")}
+        </nav>
+      </div>
+      <div id="ab-sheet-portal"></div>
+    `;
+
+    // Bind persistent shell events ONCE
+    root.querySelectorAll("[data-shell-page]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-shell-page");
+        if (target) navigateToPage(target);
+      });
+    });
+
+    const profSelect = document.getElementById("header-student-select");
+    profSelect.addEventListener("change", (e) => {
+      const key = e.target.value;
+      if (key === "new") return;
+      const found = getAllAvailableProfiles().find((p) => p._key === key);
+      if (found) applyProfileToState(found);
+    });
+
+    document.getElementById("btn-topbar-create").addEventListener("click", openEmptyCreateProfileForm);
+
+    const themeBtn = document.getElementById("btn-theme-toggle");
+    themeBtn.addEventListener("click", () => {
+      syncFormInputsIntoState();
+      applyTheme(state.theme === "dark" ? "light" : "dark");
+      themeBtn.classList.remove("theme-pop");
+      void themeBtn.offsetWidth;
+      themeBtn.classList.add("theme-pop");
+      renderApp();
+    });
+
+    // Delegated listeners on persistent <main id="main-content">
+    const stage = document.getElementById("main-content");
+    stage.addEventListener("change", (event) => {
+      const select = event.target;
+      if (select.matches(".saaty-select")) {
+        updatePairwiseValue(Number(select.dataset.row), Number(select.dataset.col), Number(select.value));
+        refreshDSS();
+      }
+    });
+
+    stage.addEventListener("click", (event) => {
+      const navBtn = event.target.closest(".btn-goto-page");
+      if (navBtn && !navBtn.disabled) {
+        const target = navBtn.getAttribute("data-page");
+        if (navBtn.hasAttribute("data-ahp-apply")) {
+          state.saveStatusMessage = "";
+        }
+        if (target) navigateToPage(target);
+        return;
+      }
+      if (event.target.closest("#btn-dismiss-save-banner")) {
+        state.saveStatusMessage = "";
+        renderApp();
+        return;
+      }
+      const accBtn = event.target.closest("#btn-toggle-ahp-norm");
+      if (accBtn) {
+        state.ahpNormOpen = !state.ahpNormOpen;
+        accBtn.setAttribute("aria-expanded", String(state.ahpNormOpen));
+        const panel = document.getElementById("ahp-norm-panel");
+        if (panel) panel.classList.toggle("is-open", state.ahpNormOpen);
+        return;
+      }
+      const fix = event.target.closest(".btn-fix-ahp");
+      if (fix) {
+        updatePairwiseValue(Number(fix.dataset.row), Number(fix.dataset.col), Number(fix.dataset.val));
+        refreshDSS();
+        return;
+      }
+      if (event.target.closest("#btn-balance-ahp")) {
+        const { weights } = window.DSSClientEngine.calculateAHP(state.ahpMatrix);
+        const maxRatio = Math.max(...weights) / Math.min(...weights);
+        const scale = maxRatio > 9 ? Math.log(9) / Math.log(maxRatio) : 1;
+        state.ahpMatrix = weights.map((left) => weights.map((right) => (left / right) ** scale));
+        state.activeAhpPreset = null;
+        refreshDSS();
+      }
+    });
+
+    window.addEventListener("resize", () => positionNavGlider(false));
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => positionNavGlider(false));
+    }
+    state.shellMounted = true;
+  }
+
+  function updateShellChrome(animateGlider) {
+    const navItems = getNavItems();
+    const navMap = new Map(navItems.map((i) => [i.id, i]));
+
+    document.querySelectorAll(".ab-topnav-btn, .ab-tab-btn").forEach((btn) => {
+      const pageId = btn.getAttribute("data-page");
+      const active = state.activePage === pageId;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-current", active ? "page" : "false");
+    });
+
+    document.querySelectorAll("[data-nav-badge]").forEach((badgeEl) => {
+      const item = navMap.get(badgeEl.getAttribute("data-nav-badge"));
+      if (item && item.badge) {
+        badgeEl.textContent = item.badge;
+        badgeEl.className = `ab-nav-count ${item.badgeCls}`;
+        badgeEl.style.display = "";
+      } else {
+        badgeEl.textContent = "";
+        badgeEl.style.display = "none";
+      }
+    });
+
+    const allProfiles = getAllAvailableProfiles();
+    const userProfiles = allProfiles.filter((p) => Number(p.is_sample) === 0);
+    const sampleProfiles = allProfiles.filter((p) => Number(p.is_sample) === 1);
+    const sampleIndexMap = new Map(sampleProfiles.map((p, idx) => [p._key, idx + 1]));
+    const profileOptions = (profiles) =>
+      profiles
+        .map(
+          (profile) => `
+          <option value="${escapeHtml(profile._key)}" ${profile._key === state.selectedProfileKey ? "selected" : ""}>
+            ${escapeHtml(getShortProfileLabel(profile, sampleIndexMap))}
+          </option>
+        `
+        )
+        .join("");
+
+    const profSelect = document.getElementById("header-student-select");
+    if (profSelect) {
+      profSelect.disabled = state.savingProfile;
+      profSelect.innerHTML = `
+        ${state.isCreatingNew ? '<option value="new" selected>Bản nháp mới</option>' : ""}
+        ${userProfiles.length ? `<optgroup label="Hồ sơ của bạn">${profileOptions(userProfiles)}</optgroup>` : ""}
+        <optgroup label="Hồ sơ mẫu">${profileOptions(sampleProfiles)}</optgroup>
+      `;
+    }
+
+    const createBtn = document.getElementById("btn-topbar-create");
+    if (createBtn) createBtn.disabled = state.savingProfile;
+
+    const themeBtn = document.getElementById("btn-theme-toggle");
+    if (themeBtn) {
+      const label = state.theme === "dark" ? "Chuyển sang chế độ sáng" : "Chuyển sang chế độ tối";
+      themeBtn.setAttribute("aria-label", label);
+      themeBtn.setAttribute("title", label);
+      themeBtn.innerHTML = icon(state.theme === "dark" ? "sun" : "moon", "ab-icon-sm");
+    }
+
+    positionNavGlider(animateGlider);
+  }
+
+  function syncSheetPortal(forceMount = false) {
+    const portal = document.getElementById("ab-sheet-portal");
+    if (!portal) return;
+
+    if (!state.openSheet) {
+      if (portal.innerHTML) portal.innerHTML = "";
+      state.lastRenderedSheetKey = null;
+      return;
+    }
+
+    const sheetKey = `${state.openSheet}:${state.sheetJobId || state.selectedJobId || ""}:${state.theme}`;
+    if (!forceMount && state.lastRenderedSheetKey === sheetKey && document.getElementById("active-sheet")?.open) {
+      return;
+    }
+
+    portal.innerHTML = renderActiveSheet();
+    state.lastRenderedSheetKey = sheetKey;
+
+    const dialog = document.getElementById("active-sheet");
+    if (!dialog) return;
+
+    dialog.querySelectorAll("[data-sheet-close]").forEach((btn) => {
+      btn.addEventListener("click", closeSheet);
+    });
+    dialog.querySelectorAll(".btn-modal-goto").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-page");
+        unmountSheetImmediate();
+        state.sheetOpener = null;
+        if (target) navigateToPage(target);
+      });
+    });
+    dialog.querySelectorAll(".btn-modal-open-job").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const jid = Number(btn.getAttribute("data-job-id"));
+        state.selectedJobId = jid;
+        unmountSheetImmediate();
+        state.sheetOpener = null;
+        navigateToPage("jobs");
+        if (window.matchMedia("(max-width: 1179px)").matches) {
+          showSheet("job", null);
+        }
+      });
+    });
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeSheet();
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) closeSheet();
+    });
+    dialog.showModal();
+  }
+
+  // =========================================================================
+  // MAIN RENDER PIPELINE
   // =========================================================================
   function renderApp() {
     const root = document.getElementById("dss-app-root");
     if (!root || !state.dssResult) return;
 
-    const res = state.dssResult;
-    const stu = res.student;
-    const fr = res.filter_report;
-    const ahp = res.ahp;
-    const allProfiles = getAllAvailableProfiles();
-    const userProfiles = allProfiles.filter((p) => Number(p.is_sample) === 0);
-    const sampleProfiles = allProfiles.filter((p) => Number(p.is_sample) === 1);
-    const profileOptions = (profiles) => profiles.map((profile) => `
-      <option value="${escapeHtml(profile._key)}" ${profile._key === state.selectedProfileKey ? "selected" : ""}>
-        [${escapeHtml(profile.major_code)}] ${escapeHtml(profile.full_name)}
-      </option>
-    `).join("");
-    const selectProfile = (id) => `
-      <select id="${id}" class="sb-profile-select profile-select-control" aria-label="Chọn hồ sơ sinh viên" ${state.savingProfile ? "disabled" : ""}>
-        ${state.isCreatingNew ? '<option value="new" selected>Đang tạo hồ sơ mới</option>' : ""}
-        ${userProfiles.length ? `<optgroup label="Hồ sơ của bạn">${profileOptions(userProfiles)}</optgroup>` : ""}
-        <optgroup label="Hồ sơ mẫu">${profileOptions(sampleProfiles)}</optgroup>
-      </select>
-    `;
-    const themeToggle = (id) => `
-      <button type="button" id="${id}" class="theme-toggle-btn btn-theme-toggle"
-        aria-label="${state.theme === "dark" ? "Bật giao diện sáng" : "Bật giao diện tối"}">
-        <span aria-hidden="true">${state.theme === "dark" ? "☀" : "☾"}</span>
-      </button>
-    `;
-
-    const navItems = [
-      { id: "overview", icon: "🏠", label: "Tổng quan", short: "Tổng quan", badge: "" },
-      { id: "profile", icon: "👤", label: "Hồ sơ & Kỹ năng", short: "Hồ sơ", badge: `${(stu.skill_ids || []).length}` },
-      { id: "ahp", icon: "⚖️", label: "Trọng số AHP", short: "AHP", badge: `${(ahp.cr * 100).toFixed(0)}%` },
-      { id: "jobs", icon: "💼", label: "Gợi ý Việc làm", short: "Việc làm", badge: `${fr.eligible_count}` },
-      {
-        id: "whatif",
-        icon: "🧪",
-        label: "Phòng Lab What-If",
-        short: "What-If",
-        badge: state.whatIfResult && state.whatIfResult.newly_eligible_count > 0 ? `+${state.whatIfResult.newly_eligible_count}` : "",
-      },
-      { id: "math", icon: "📐", label: "Chi tiết Toán học", short: "Toán học", badge: "" },
-    ];
+    const wasMounted = state.shellMounted && Boolean(document.getElementById("main-content"));
+    ensureShellMounted(root);
 
     let stageHtml = "";
     if (state.activePage === "overview") stageHtml = renderOverviewPage();
@@ -2195,149 +3132,79 @@
     else if (state.activePage === "math") stageHtml = renderMathPage();
 
     const focusTarget = controlSelector(document.activeElement);
-    const animatePage = root.dataset.page !== state.activePage;
+    const routeChanged = state.lastRenderedPage !== state.activePage;
+    state.lastRenderedPage = state.activePage;
     root.dataset.page = state.activePage;
-    root.innerHTML = `
-      <div class="ios-app-shell">
-        <header class="mobile-topbar">
-          <div class="mobile-profile-entry">
-            <span class="sb-app-icon" aria-hidden="true">HUST</span>
-            ${selectProfile("mobile-student-select")}
-          </div>
-          <button type="button" id="btn-mobile-create" class="ios-btn ios-btn-secondary ios-btn-sm btn-create-profile"
-            aria-label="Tạo hồ sơ mới" ${state.savingProfile ? "disabled" : ""}>+ Tạo hồ sơ</button>
-          ${themeToggle("btn-mobile-theme")}
-        </header>
-        <!-- Floating iPadOS Sidebar -->
-        <aside class="ios-sidebar">
-          <div class="sb-brand-row">
-            <div class="sb-brand-left">
-              <div class="sb-app-icon">HUST</div>
-              <div class="sb-brand-text">
-                <h1>CareerDSS</h1>
-                <span>Decision Support v2.0</span>
-              </div>
-            </div>
-            ${themeToggle("btn-theme-toggle")}
-          </div>
 
-          <!-- Student Wallet Card -->
-          <div class="sb-profile-wallet">
-            <div class="sb-wallet-top">
-              <div class="sb-avatar">${escapeHtml(getInitials(stu.full_name))}</div>
-              <div class="sb-wallet-info">
-                <div class="sb-wallet-name">${escapeHtml(stu.full_name)}</div>
-                <div class="sb-wallet-meta">[${escapeHtml(stu.major_code)}] ${escapeHtml(stu.ward_name)}</div>
-              </div>
-            </div>
+    updateShellChrome(wasMounted);
 
-            ${selectProfile("header-student-select")}
+    const stage = document.getElementById("main-content");
+    if (state.pageEnterTimer) {
+      window.clearTimeout(state.pageEnterTimer);
+      state.pageEnterTimer = null;
+    }
+    stage.classList.remove("page-enter");
+    stage.innerHTML = stageHtml;
+    if (routeChanged) {
+      void stage.offsetWidth;
+      stage.classList.add("page-enter");
+      state.pageEnterTimer = window.setTimeout(() => {
+        stage.classList.remove("page-enter");
+        state.pageEnterTimer = null;
+      }, 560);
+    }
 
-            <button type="button" id="btn-sidebar-create" class="btn-ios-create btn-create-profile" ${state.savingProfile ? "disabled" : ""}>
-              ➕ Tạo hồ sơ mới
-            </button>
-          </div>
+    bindStageEvents();
+    syncSheetPortal(false);
 
-          <!-- Navigation -->
-          <nav class="sb-nav-group" aria-label="Điều hướng chính">
-            <div class="sb-nav-label">Các mục chức năng</div>
-            ${navItems
-              .map(
-                (item) => `
-              <button type="button" class="sb-nav-btn btn-goto-page ${state.activePage === item.id ? "active" : ""}" data-page="${item.id}" aria-current="${state.activePage === item.id ? "page" : "false"}">
-                <span class="sb-nav-left">
-                  <span class="sb-nav-icon">${item.icon}</span>
-                  <span>${item.label}</span>
-                </span>
-                ${item.badge ? `<span class="sb-nav-badge">${item.badge}</span>` : ""}
-              </button>
-            `
-              )
-              .join("")}
-          </nav>
-
-          <div class="sb-footer-status">
-            <span><span class="live-dot"></span>${state.apiConnected ? "SQLite Live API" : "Offline Browser"}</span>
-            <span>${state.snapshot.market_stats.total_jobs} tin</span>
-          </div>
-        </aside>
-
-        <!-- Main Bento Stage -->
-        <main class="ios-stage${animatePage ? " page-enter" : ""}" id="main-content">
-          ${stageHtml}
-        </main>
-      </div>
-
-      <!-- Mobile iOS Bottom Dock -->
-      <nav class="ios-mobile-dock" aria-label="Điều hướng di động">
-        ${navItems
-          .map(
-            (item) => `
-          <button type="button" class="dock-btn btn-goto-page ${state.activePage === item.id ? "active" : ""}" data-page="${item.id}" aria-current="${state.activePage === item.id ? "page" : "false"}">
-            <span style="font-size:16px;" aria-hidden="true">${item.icon}</span>
-            <span>${item.short}</span>
-          </button>
-        `
-          )
-          .join("")}
-      </nav>
-
-      ${renderActiveSheet()}
-    `;
-
-    bindEvents();
-    if (!state.openSheet && focusTarget) root.querySelector(focusTarget)?.focus({ preventScroll: true });
+    if (!state.openSheet && focusTarget) {
+      root.querySelector(focusTarget)?.focus({ preventScroll: true });
+    }
   }
 
-  function bindEvents() {
-    document.querySelectorAll(".btn-theme-toggle").forEach((button) => {
-      button.addEventListener("click", () => {
-        syncFormInputsIntoState();
-        applyTheme(state.theme === "dark" ? "light" : "dark");
+  // =========================================================================
+  // STAGE EVENT BINDINGS
+  // =========================================================================
+  function bindStageEvents() {
+    // Overview Events
+    const cardOvProfile = document.getElementById("card-overview-profile");
+    if (cardOvProfile) {
+      cardOvProfile.addEventListener("click", () => showSheet("overview-profile", cardOvProfile));
+    }
+
+    const cardOvRejected = document.getElementById("card-overview-rejected");
+    if (cardOvRejected) {
+      cardOvRejected.addEventListener("click", () => showSheet("rejected", cardOvRejected));
+    }
+
+    document.querySelectorAll(".btn-overview-job").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const jid = Number(btn.getAttribute("data-job-id"));
+        showSheet("overview-job", btn, jid);
+      });
+    });
+
+    const ovWhatIfToggle = document.getElementById("ov-whatif-toggle");
+    if (ovWhatIfToggle) {
+      ovWhatIfToggle.addEventListener("click", () => {
+        state.overviewQuickWhatIf = !state.overviewQuickWhatIf;
         renderApp();
       });
-    });
-    document.querySelectorAll(".btn-create-profile").forEach((button) => {
-      button.addEventListener("click", openEmptyCreateProfileForm);
-    });
-
-    document.querySelectorAll(".profile-select-control").forEach((headerSelect) => {
-      headerSelect.addEventListener("change", (e) => {
-        const key = e.target.value;
-        if (key === "new") return;
-        const found = getAllAvailableProfiles().find((p) => p._key === key);
-        if (found) applyProfileToState(found);
-      });
-    });
-
-    document.querySelectorAll(".btn-goto-page").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        syncFormInputsIntoState();
-        state.activePage = btn.getAttribute("data-page");
-        window.scrollTo(0, 0);
-        refreshDSS();
-      });
-    });
-
-    document.querySelectorAll(".btn-spotlight-job").forEach((card) => {
-      card.addEventListener("click", () => {
-        state.selectedJobId = Number(card.getAttribute("data-job-id"));
-        state.activePage = "jobs";
-        window.scrollTo(0, 0);
-        if (window.matchMedia("(max-width: 1180px)").matches) showSheet("job", card);
-        else renderApp();
-      });
-    });
-    document.querySelectorAll(".btn-spotlight-job, .ios-job-card").forEach((card) => {
-      card.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          card.click();
-        }
-      });
-    });
+    }
 
     // Profile Page Events
+    const inpName = document.getElementById("inp-student-name");
+    if (inpName) {
+      inpName.addEventListener("input", () => {
+        if (state.nameValidationError && inpName.value.trim()) {
+          state.nameValidationError = "";
+          inpName.classList.remove("is-error");
+          const errEl = inpName.parentElement?.querySelector(".ab-field-error");
+          if (errEl) errEl.remove();
+        }
+      });
+    }
+
     const selMajor = document.getElementById("sel-major");
     if (selMajor) {
       selMajor.addEventListener("change", (e) => {
@@ -2383,7 +3250,7 @@
         const { selectionStart, selectionEnd } = e.target;
         renderApp();
         const el = document.getElementById("inp-legacy-search");
-        el.setSelectionRange(selectionStart, selectionEnd);
+        if (el) el.setSelectionRange(selectionStart, selectionEnd);
       });
     }
 
@@ -2430,18 +3297,26 @@
     if (inpMinSal) {
       inpMinSal.addEventListener("input", (e) => {
         state.constraints.min_expected_salary = Number(e.target.value);
-        document.getElementById("min-sal-value").textContent = `${e.target.value} triệu/tháng`;
+        const valEl = document.getElementById("min-sal-value");
+        if (valEl) valEl.textContent = `${fmtVi(e.target.value, 1)} triệu`;
       });
-      inpMinSal.addEventListener("change", () => { syncFormInputsIntoState(); refreshDSS(); });
+      inpMinSal.addEventListener("change", () => {
+        syncFormInputsIntoState();
+        refreshDSS();
+      });
     }
 
     const inpMaxRad = document.getElementById("inp-max-rad");
     if (inpMaxRad) {
       inpMaxRad.addEventListener("input", (e) => {
         state.constraints.max_radius_km = Number(e.target.value);
-        document.getElementById("max-rad-value").textContent = `${e.target.value} km (≤ 50 km)`;
+        const valEl = document.getElementById("max-rad-value");
+        if (valEl) valEl.textContent = `${fmtVi(e.target.value, 0, 1)} km`;
       });
-      inpMaxRad.addEventListener("change", () => { syncFormInputsIntoState(); refreshDSS(); });
+      inpMaxRad.addEventListener("change", () => {
+        syncFormInputsIntoState();
+        refreshDSS();
+      });
     }
 
     document.querySelectorAll(".btn-seg-mode").forEach((btn) => {
@@ -2464,11 +3339,11 @@
       });
     });
 
-    const chkSoft = document.getElementById("chk-soft-mismatch");
-    if (chkSoft) {
-      chkSoft.addEventListener("change", (e) => {
+    const btnProfileSoft = document.getElementById("btn-profile-soft-toggle");
+    if (btnProfileSoft) {
+      btnProfileSoft.addEventListener("click", () => {
         syncFormInputsIntoState();
-        state.constraints.allow_soft_mismatch = e.target.checked;
+        state.constraints.allow_soft_mismatch = !state.constraints.allow_soft_mismatch;
         refreshDSS();
       });
     }
@@ -2482,19 +3357,28 @@
     if (btnRunNow) {
       btnRunNow.addEventListener("click", () => {
         syncFormInputsIntoState();
-        state.activePage = "jobs";
-        window.scrollTo(0, 0);
-        refreshDSS();
+        navigateToPage("ahp");
       });
     }
 
-    document.querySelectorAll(".btn-skill-cat").forEach((btn) => {
-      btn.addEventListener("click", () => {
+    const selSkillCat = document.getElementById("sel-skill-cat");
+    if (selSkillCat) {
+      selSkillCat.addEventListener("change", (e) => {
         syncFormInputsIntoState();
-        state.activeSkillCategory = btn.getAttribute("data-cat");
+        state.activeSkillCategory = e.target.value;
         renderApp();
       });
-    });
+    }
+
+    const btnResetSkillFilter = document.getElementById("btn-reset-skill-filter");
+    if (btnResetSkillFilter) {
+      btnResetSkillFilter.addEventListener("click", () => {
+        syncFormInputsIntoState();
+        state.activeSkillCategory = "ALL";
+        state.skillSearchText = "";
+        renderApp();
+      });
+    }
 
     const inpSkillSearch = document.getElementById("inp-skill-search");
     if (inpSkillSearch) {
@@ -2505,7 +3389,7 @@
         const { selectionStart, selectionEnd } = e.target;
         renderApp();
         const el = document.getElementById("inp-skill-search");
-        el.setSelectionRange(selectionStart, selectionEnd);
+        if (el) el.setSelectionRange(selectionStart, selectionEnd);
       });
     }
 
@@ -2513,14 +3397,30 @@
     if (btnClearSkills) {
       btnClearSkills.addEventListener("click", () => {
         syncFormInputsIntoState();
-        state.student.skill_ids = [];
-        refreshDSS();
+        if ((state.student.skill_ids || []).length > 0) {
+          state.lastClearedSkillIds = [...state.student.skill_ids];
+          state.student.skill_ids = [];
+          refreshDSS();
+        }
       });
     }
 
-    document.querySelectorAll(".ios-skill-pill[data-skill-id]:not(.btn-whatif-pill)").forEach((pill) => {
+    const btnUndoClear = document.getElementById("btn-undo-clear-skills");
+    if (btnUndoClear) {
+      btnUndoClear.addEventListener("click", () => {
+        syncFormInputsIntoState();
+        if (Array.isArray(state.lastClearedSkillIds)) {
+          state.student.skill_ids = [...state.lastClearedSkillIds];
+          state.lastClearedSkillIds = null;
+          refreshDSS();
+        }
+      });
+    }
+
+    document.querySelectorAll(".ab-skill-chip[data-skill-id]").forEach((pill) => {
       pill.addEventListener("click", () => {
         syncFormInputsIntoState();
+        state.lastClearedSkillIds = null;
         const sid = Number(pill.getAttribute("data-skill-id"));
         const set = new Set((state.student.skill_ids || []).map((x) => Number(x)));
         if (set.has(sid)) set.delete(sid);
@@ -2551,15 +3451,6 @@
       sl.addEventListener("change", refreshDSS);
     });
 
-    const stage = document.getElementById("main-content");
-    stage.addEventListener("change", (event) => {
-      const select = event.target;
-      if (select.matches(".saaty-select")) {
-        updatePairwiseValue(Number(select.dataset.row), Number(select.dataset.col), Number(select.value));
-        refreshDSS();
-      }
-    });
-
     const btnIncon = document.getElementById("btn-test-inconsistent");
     if (btnIncon) {
       btnIncon.addEventListener("click", () => {
@@ -2570,49 +3461,41 @@
       });
     }
 
-    stage.addEventListener("click", (event) => {
-      const fix = event.target.closest(".btn-fix-ahp");
-      if (fix) {
-        updatePairwiseValue(Number(fix.dataset.row), Number(fix.dataset.col), Number(fix.dataset.val));
+    // Jobs Page Events
+    const btnJobsExt = document.getElementById("btn-jobs-ext-toggle");
+    if (btnJobsExt) {
+      btnJobsExt.addEventListener("click", () => {
+        state.constraints.allow_soft_mismatch = !state.constraints.allow_soft_mismatch;
         refreshDSS();
-      }
-      if (event.target.closest("#btn-balance-ahp")) {
-        const { weights } = window.DSSClientEngine.calculateAHP(state.ahpMatrix);
-        const maxRatio = Math.max(...weights) / Math.min(...weights);
-        // Keep the ordering and all reciprocal ratios inside the Saaty scale.
-        const scale = maxRatio > 9 ? Math.log(9) / Math.log(maxRatio) : 1;
-        state.ahpMatrix = weights.map((left) => weights.map((right) => (left / right) ** scale));
-        state.activeAhpPreset = null;
-        refreshDSS();
-      }
-    });
-
-    // Jobs Page & Sheet Modal
-    ["btn-open-rejected-sheet", "btn-open-rejected-sheet-2"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.addEventListener("click", () => showSheet("rejected", el));
-      }
-    });
-
-    const dialog = document.getElementById("active-sheet");
-    if (dialog) {
-      dialog.querySelector("[data-sheet-close]").addEventListener("click", closeSheet);
-      dialog.addEventListener("cancel", (event) => {
-        event.preventDefault();
-        closeSheet();
       });
-      dialog.addEventListener("click", (event) => { if (event.target === dialog) closeSheet(); });
-      dialog.showModal();
     }
 
-    document.querySelectorAll(".ios-job-card").forEach((card) => {
-      const selectJob = () => {
-        state.selectedJobId = Number(card.getAttribute("data-job-id"));
-        if (window.matchMedia("(max-width: 1180px)").matches) showSheet("job", card);
-        else renderApp();
-      };
-      card.addEventListener("click", selectJob);
+    const btnOpenRej = document.getElementById("btn-open-rejected-sheet");
+    if (btnOpenRej) {
+      btnOpenRej.addEventListener("click", () => showSheet("rejected", btnOpenRej));
+    }
+
+    document.querySelectorAll(".ab-job-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const jid = Number(card.getAttribute("data-job-id"));
+        state.selectedJobId = jid;
+        if (window.matchMedia("(max-width: 1179px)").matches) {
+          showSheet("job", card);
+          return;
+        }
+        // Smooth in-place Desktop Split-View Inspector crossfade (zero list rerender / zero scroll jump)
+        document.querySelectorAll(".ab-job-card").forEach((el) => {
+          const isSel = Number(el.getAttribute("data-job-id")) === jid;
+          el.classList.toggle("selected", isSel);
+          el.setAttribute("aria-current", isSel ? "true" : "false");
+        });
+        const insp = document.querySelector(".ab-desktop-inspector");
+        const jobs = state.dssResult.ranked_jobs || [];
+        const selectedJob = jobs.find((j) => j.id === jid);
+        if (insp && selectedJob) {
+          insp.innerHTML = `<div class="ab-insp-shell ab-insp-swap">${renderJobInspector(selectedJob, jobs[0])}</div>`;
+        }
+      });
     });
 
     // What-If Page Events
@@ -2626,10 +3509,14 @@
       });
     });
 
-    const selWifEng = document.getElementById("sel-whatif-eng");
-    if (selWifEng) {
-      selWifEng.addEventListener("change", (e) => {
+    const inpWifEng = document.getElementById("inp-whatif-eng");
+    if (inpWifEng) {
+      inpWifEng.addEventListener("input", (e) => {
         state.whatIfEnglishTier = Number(e.target.value);
+        const valEl = document.getElementById("whatif-eng-value");
+        if (valEl) valEl.textContent = getEnglishShort(state.whatIfEnglishTier);
+      });
+      inpWifEng.addEventListener("change", () => {
         recomputeWhatIf();
         renderApp();
       });
@@ -2639,9 +3526,13 @@
     if (inpWifExp) {
       inpWifExp.addEventListener("input", (e) => {
         state.whatIfInternMonths = Number(e.target.value);
-        document.getElementById("whatif-exp-value").textContent = `${e.target.value} tháng`;
+        const valEl = document.getElementById("whatif-exp-value");
+        if (valEl) valEl.textContent = `${e.target.value} tháng`;
       });
-      inpWifExp.addEventListener("change", () => { recomputeWhatIf(); renderApp(); });
+      inpWifExp.addEventListener("change", () => {
+        recomputeWhatIf();
+        renderApp();
+      });
     }
 
     const btnResetWif = document.getElementById("btn-reset-whatif");
@@ -2651,6 +3542,15 @@
         state.whatIfEnglishTier = null;
         state.whatIfInternMonths = null;
         recomputeWhatIf();
+        renderApp();
+      });
+    }
+
+    // Math Page Events
+    const btnMathCols = document.getElementById("btn-math-toggle-cols");
+    if (btnMathCols) {
+      btnMathCols.addEventListener("click", () => {
+        state.mathExpandedCols = !state.mathExpandedCols;
         renderApp();
       });
     }
